@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>SPYFALL</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#090b0f;--surface:#0f1318;--card:#13181f;--border:#1e2730;--accent:#00ff9d;--accent2:#ff3c5a;--accent3:#ffd700;--text:#c8d6e5;--muted:#4a5568;--spy:#ff3c5a}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,157,.015) 2px,rgba(0,255,157,.015) 4px),repeating-linear-gradient(90deg,transparent,transparent 2px,rgba(0,255,157,.01) 2px,rgba(0,255,157,.01) 4px)}
+.screen{display:none;min-height:100vh;position:relative;z-index:1;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.screen.active{display:flex}
+@keyframes flicker{0%,100%{opacity:1}92%{opacity:1}93%{opacity:.6}94%{opacity:1}96%{opacity:.7}97%{opacity:1}}
+@keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@keyframes reveal-card{0%{transform:rotateY(90deg) scale(.8);opacity:0}100%{transform:rotateY(0) scale(1);opacity:1}}
+@keyframes pulse-t{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes fall{0%{transform:translateY(-20px) rotate(0);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+@keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+@keyframes glow-pulse{0%,100%{text-shadow:0 0 20px rgba(255,215,0,.4)}50%{text-shadow:0 0 40px rgba(255,215,0,.8),0 0 80px rgba(255,149,0,.4)}}
+@keyframes ad-slide{0%{transform:translateY(100%);opacity:0}100%{transform:translateY(0);opacity:1}}
+.scanline{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(transparent,rgba(0,255,157,.08),transparent);animation:scanline 6s linear infinite;pointer-events:none;z-index:999}
+/* Buttons */
+.btn{width:100%;max-width:340px;padding:16px 24px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-family:'Bebas Neue',cursive;font-size:22px;letter-spacing:4px;cursor:pointer;position:relative;overflow:hidden;transition:all .2s;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%)}
+.btn::before{content:'';position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .2s;z-index:-1}
+.btn:active::before{transform:scaleX(1)}.btn:active{color:var(--bg)}
+.btn-d{border-color:var(--accent2);color:var(--accent2)}.btn-d::before{background:var(--accent2)}.btn-d:active{color:#fff}
+.btn-g{border-color:var(--accent3);color:var(--accent3)}.btn-g::before{background:var(--accent3)}.btn-g:active{color:var(--bg)}
+.btn-m{border-color:var(--muted);color:var(--muted);font-size:14px;letter-spacing:2px}.btn-m::before{background:var(--muted)}.btn-m:active{color:var(--bg)}
+/* Inputs */
+input[type="text"]{width:100%;max-width:340px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:'Share Tech Mono',monospace;font-size:18px;padding:14px 16px;outline:none;transition:border-color .2s;-webkit-appearance:none;display:block}
+input:focus{border-color:var(--accent)}
+/* Player items */
+.pi{width:100%;max-width:340px;display:flex;align-items:center;background:var(--surface);border:1px solid var(--border);padding:12px 16px;margin-bottom:8px;animation:fadeUp .3s ease both}
+.pnum{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--accent);margin-right:12px;min-width:28px}
+.pname{flex:1;font-size:17px;font-weight:600}
+.rbtn{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:4px 8px}
+.rbtn:active{color:var(--accent2)}
+/* Section title */
+.st{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:4px;color:var(--muted);margin-bottom:16px;align-self:flex-start;max-width:340px;width:100%}
+.st::before{content:'// ';color:var(--accent)}
+/* Card */
+.spy-card{width:100%;max-width:340px;background:var(--card);border:1px solid var(--border);padding:32px 24px;position:relative;animation:reveal-card .5s cubic-bezier(.34,1.56,.64,1) both;text-align:center}
+.spy-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent)}
+.spy-card.sr::before{background:var(--spy)}
+.ctL,.ctR{position:absolute;width:16px;height:16px;border-color:var(--accent);border-style:solid}
+.ctL{top:8px;left:8px;border-width:1px 0 0 1px}.ctR{bottom:8px;right:8px;border-width:0 1px 1px 0}
+/* Timer */
+.timer{font-family:'Bebas Neue',cursive;font-size:clamp(72px,22vw,110px);letter-spacing:8px;color:var(--accent);text-shadow:0 0 30px rgba(0,255,157,.4);line-height:1;animation:pulse-t 1s ease-in-out infinite}
+.timer.warn{color:var(--accent3);text-shadow:0 0 30px rgba(255,215,0,.4)}
+.timer.dngr{color:var(--accent2);text-shadow:0 0 30px rgba(255,60,90,.6)}
+/* Misc */
+.gap{height:16px}.gap-s{height:8px}.gap-l{height:32px}
+.divider{width:100%;max-width:340px;height:1px;background:var(--border);margin:20px 0;position:relative}
+.divider::after{content:'';position:absolute;left:0;top:0;height:1px;width:40px;background:var(--accent)}
+.nb{position:absolute;top:20px;left:20px;font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--muted);cursor:pointer;letter-spacing:2px;background:none;border:none;z-index:10}
+.nb:active{color:var(--accent)}
+.info{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:2px;text-align:center;line-height:2}
+.hidden{display:none!important}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-thumb{background:var(--accent)}
+.cc{user-select:none;-webkit-user-select:none}
+/* Settings row */
+.sr-row{width:100%;max-width:340px;display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);padding:12px 16px;margin-bottom:8px;cursor:pointer}
+.tgl{width:44px;height:24px;background:var(--border);border-radius:12px;position:relative;transition:background .2s;flex-shrink:0}
+.tgl.on{background:var(--accent)}.tgl::after{content:'';position:absolute;width:18px;height:18px;background:#fff;border-radius:50%;top:3px;left:3px;transition:left .2s}.tgl.on::after{left:23px}
+/* Location grid */
+.loc-grid{width:100%;max-width:340px;display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:300px;overflow-y:auto}
+.loc-item{background:var(--surface);border:1px solid var(--border);padding:8px 10px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer}
+.loc-item:active{border-color:var(--accent2);color:var(--accent2)}
+/* Modal */
+.modal{display:none;position:fixed;inset:0;background:rgba(9,11,15,.95);z-index:600;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.modal.open{display:flex}
+.modal-box{width:100%;max-width:320px;background:var(--card);border:1px solid var(--accent2);padding:32px 24px;text-align:center}
+/* Ad banner */
+.ad-overlay{display:none;position:fixed;inset:0;background:rgba(9,11,15,.97);z-index:700;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.ad-overlay.open{display:flex;animation:ad-slide .4s ease}
+.ad-box{width:100%;max-width:340px;background:var(--card);border:2px solid var(--accent3);padding:24px;text-align:center;position:relative}
+.ad-timer{font-family:'Share Tech Mono',monospace;font-size:22px;color:var(--accent3);margin-bottom:4px}
+.ad-label{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:3px;color:var(--muted);position:absolute;top:8px;right:10px}
+.ad-img{width:100%;height:140px;background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);display:flex;align-items:center;justify-content:center;margin:12px 0;font-size:40px;border:1px solid var(--border)}
+/* Premium */
+.pc{width:100%;max-width:340px;background:linear-gradient(135deg,rgba(255,215,0,.06),rgba(255,149,0,.03));border:1px solid rgba(255,215,0,.25);padding:18px;margin-bottom:10px;text-align:left}
+.pc-t{font-family:'Bebas Neue',cursive;font-size:20px;letter-spacing:3px;color:var(--accent3);margin-bottom:4px}
+.pc-d{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:1px;line-height:1.7}
+.shimmer{background:linear-gradient(90deg,#ffd700,#ff9500,#ffd700);background-size:200% auto;animation:shimmer 2s linear infinite;border:none;color:#000;font-family:'Bebas Neue',cursive;font-size:22px;letter-spacing:4px;padding:16px 24px;width:100%;max-width:340px;cursor:pointer;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%)}
+/* Language switcher */
+.lang-bar{display:flex;gap:6px;margin-bottom:20px}
+.lang-btn{background:var(--surface);border:1px solid var(--border);color:var(--muted);font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:2px;padding:8px 14px;cursor:pointer;transition:all .2s}
+.lang-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(0,255,157,.05)}
+/* Status bar */
+.sbar{width:100%;max-width:340px;display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+.si{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted)}
+.si span{color:var(--accent)}
+.hint-box{width:100%;max-width:340px;background:rgba(0,255,157,.04);border:1px solid rgba(0,255,157,.15);padding:12px 14px;margin-bottom:16px}
+.hint-title{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:3px;color:var(--accent);margin-bottom:8px}
+.pchip{background:var(--surface);border:1px solid var(--border);padding:6px 12px;font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--text)}
+/* History */
+.hist-item{width:100%;max-width:340px;background:var(--surface);border:1px solid var(--border);padding:12px 16px;margin-bottom:8px}
+.hist-round{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--accent);letter-spacing:2px;margin-bottom:4px}
+.hist-detail{font-size:14px;font-weight:600}
+.stat-grid{width:100%;max-width:340px;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.stat-box{background:var(--surface);border:1px solid var(--border);padding:14px;text-align:center}
+.stat-num{font-family:'Bebas Neue',cursive;font-size:36px;color:var(--accent)}
+.stat-lbl{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px}
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+
+<!-- ══ HOME ══ -->
+<div class="screen active" id="s-home">
+  <div class="lang-bar">
+    <button class="lang-btn active" onclick="setLang('en')">EN</button>
+    <button class="lang-btn" onclick="setLang('tr')">TR</button>
+    <button class="lang-btn" onclick="setLang('es')">ES</button>
+  </div>
+  <div style="font-family:'Bebas Neue',cursive;font-size:clamp(52px,16vw,88px);letter-spacing:12px;color:var(--accent);text-shadow:0 0 30px rgba(0,255,157,.5);animation:flicker 8s infinite;line-height:1">SPYFALL</div>
+  <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:6px;color:var(--muted);margin-top:4px" data-t="tagline">classified intelligence game</div>
+  <div class="gap-l"></div>
+  <button class="btn" onclick="goTo('s-players')" data-t="new_mission">NEW MISSION</button>
+  <div class="gap-s"></div>
+  <button class="btn btn-m" onclick="goTo('s-rules')" data-t="how_to_play">HOW TO PLAY</button>
+  <div class="gap-s"></div>
+  <button class="shimmer" onclick="goTo('s-premium')" style="max-width:340px;font-size:18px" data-t="go_premium">⭐ GO PREMIUM — $1.99</button>
+  <div class="gap-s"></div>
+  <button class="btn btn-m" onclick="goTo('s-history')" id="btn-history" style="display:none" data-t="history">📊 GAME HISTORY</button>
+  <div class="gap-l"></div>
+  <div class="info" data-t="player_range">3 — 12 AGENTS | PASS & PLAY</div>
+</div>
+
+<!-- ══ RULES ══ -->
+<div class="screen" id="s-rules">
+  <button class="nb" onclick="goTo('s-home')">← <span data-t="back">BACK</span></button>
+  <div style="width:100%;max-width:340px">
+    <div style="font-family:'Bebas Neue',cursive;font-size:36px;letter-spacing:6px;color:var(--accent)" data-t="how_to_play">HOW TO PLAY</div>
+    <div class="divider"></div><div class="gap"></div>
+    <div style="font-size:16px;line-height:1.9" id="rules-body"></div>
+  </div>
+</div>
+
+<!-- ══ PLAYERS ══ -->
+<div class="screen" id="s-players" style="justify-content:flex-start;padding-top:60px">
+  <button class="nb" onclick="goTo('s-home')">← <span data-t="back">BACK</span></button>
+  <div style="font-family:'Bebas Neue',cursive;font-size:32px;letter-spacing:6px;color:var(--accent)" data-t="agents">AGENTS</div>
+  <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:4px;color:var(--muted);margin:4px 0 24px" data-t="add_players">add players (3–12)</div>
+  <div class="st" data-t="add_agent">ADD AGENT</div>
+  <input type="text" id="player-input" maxlength="18" autocomplete="off" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')addPlayer()" style="margin-bottom:12px">
+  <button class="btn" onclick="addPlayer()" style="margin-bottom:24px" data-t="add_btn">+ ADD AGENT</button>
+  <div class="st"><span data-t="roster">ROSTER</span> (<span id="player-count">0</span>/12)</div>
+  <div id="player-list" style="width:100%;max-width:340px"></div>
+  <div class="gap"></div>
+  <button class="btn btn-g" id="start-btn" onclick="goTo('s-settings')" style="display:none" data-t="configure">CONFIGURE MISSION →</button>
+</div>
+
+<!-- ══ SETTINGS ══ -->
+<div class="screen" id="s-settings" style="justify-content:flex-start;padding-top:60px">
+  <button class="nb" onclick="goTo('s-players')">← <span data-t="back">BACK</span></button>
+  <div style="font-family:'Bebas Neue',cursive;font-size:32px;letter-spacing:6px;color:var(--accent)" data-t="settings">SETTINGS</div>
+  <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:4px;color:var(--muted);margin:4px 0 24px" data-t="mission_params">mission parameters</div>
+  <div class="st" data-t="timer_lbl">TIMER</div>
+  <div class="sr-row" onclick="">
+    <span style="font-size:15px;font-weight:600" data-t="duration">Duration</span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <button style="background:none;border:none;color:var(--accent);font-size:22px;cursor:pointer;padding:0 6px;font-family:'Share Tech Mono',monospace" onclick="adjTimer(-1)">−</button>
+      <span style="font-family:'Share Tech Mono',monospace;font-size:13px;color:var(--accent)" id="timer-lbl">8 min</span>
+      <button style="background:none;border:none;color:var(--accent);font-size:22px;cursor:pointer;padding:0 6px;font-family:'Share Tech Mono',monospace" onclick="adjTimer(1)">+</button>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="st" data-t="spies_lbl">SPIES</div>
+  <div class="sr-row" onclick="">
+    <span style="font-size:15px;font-weight:600" data-t="num_spies">Number of Spies</span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <button style="background:none;border:none;color:var(--accent);font-size:22px;cursor:pointer;padding:0 6px;font-family:'Share Tech Mono',monospace" onclick="adjSpies(-1)">−</button>
+      <span style="font-family:'Share Tech Mono',monospace;font-size:13px;color:var(--accent)" id="spy-lbl">1</span>
+      <button style="background:none;border:none;color:var(--accent);font-size:22px;cursor:pointer;padding:0 6px;font-family:'Share Tech Mono',monospace" onclick="adjSpies(1)">+</button>
+    </div>
+  </div>
+  <div class="gap"></div>
+  <div class="st" data-t="packs_lbl">CONTENT PACKS</div>
+  <div id="pack-toggles" style="width:100%;max-width:340px"></div>
+  <div class="gap-l"></div>
+  <button class="btn btn-g" onclick="startGame()" data-t="launch">LAUNCH MISSION →</button>
+</div>
+
+<!-- ══ PASS ══ -->
+<div class="screen" id="s-pass">
+  <div style="text-align:center" class="cc">
+    <div style="font-size:64px;margin-bottom:20px">📱</div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:3px;color:var(--muted);margin-bottom:8px" data-t="pass_to">PASS PHONE TO</div>
+    <div style="font-family:'Bebas Neue',cursive;font-size:42px;letter-spacing:4px;color:var(--accent);margin-bottom:8px" id="pass-name">AGENT X</div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:2px;margin-bottom:32px;line-height:1.8" data-t="dont_show">DO NOT SHOW SCREEN<br>UNTIL RECEIVED</div>
+    <div style="width:100%;max-width:340px;height:3px;background:var(--border);margin-bottom:24px"><div style="height:100%;background:var(--accent);transition:width .3s" id="pass-prog"></div></div>
+    <button class="btn" onclick="showCard()" data-t="i_have_phone">I HAVE THE PHONE →</button>
+  </div>
+</div>
+
+<!-- ══ CARD ══ -->
+<div class="screen" id="s-card">
+  <div class="spy-card cc" id="role-card">
+    <div class="ctL"></div><div class="ctR"></div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:4px;color:var(--muted);margin-bottom:20px" data-t="classified">// CLASSIFIED — EYES ONLY</div>
+    <div style="font-family:'Bebas Neue',cursive;font-size:36px;letter-spacing:4px;color:var(--accent);margin-bottom:24px" id="card-pname">AGENT</div>
+    <div id="card-normal">
+      <div id="card-cat-lbl" style="font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:3px;color:var(--muted);margin-bottom:8px">LOCATION</div>
+      <div style="font-family:'Bebas Neue',cursive;font-size:42px;letter-spacing:2px;color:#fff;line-height:1.1;margin-bottom:8px" id="card-loc">HOSPITAL</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:13px;color:var(--accent);letter-spacing:2px;margin-bottom:24px" id="card-role">DOCTOR</div>
+    </div>
+    <div id="card-spy" class="hidden">
+      <div style="font-family:'Bebas Neue',cursive;font-size:64px;letter-spacing:6px;color:var(--spy);text-shadow:0 0 30px rgba(255,60,90,.6);animation:flicker 4s infinite" data-t="spy_label">SPY</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:3px;margin-top:4px;margin-bottom:24px" data-t="guess_answer">GUESS THE ANSWER</div>
+    </div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--muted);border-top:1px solid var(--border);padding-top:16px;margin-top:8px" data-t="memorize">MEMORIZE &amp; PASS BACK</div>
+  </div>
+  <div class="gap-l"></div>
+  <button class="btn" id="card-next" onclick="nextPlayer()" data-t="done_pass">DONE — PASS PHONE →</button>
+</div>
+
+<!-- ══ GAME ══ -->
+<div class="screen" id="s-game" style="justify-content:flex-start;padding-top:40px">
+  <div class="sbar">
+    <div class="si"><span data-t="agents_lbl">AGENTS</span> <span id="g-agents">?</span></div>
+    <div class="si"><span data-t="round_lbl">ROUND</span> <span id="g-round">1</span></div>
+    <div class="si"><span data-t="spies_lbl2">SPIES</span> <span id="g-spies">?</span></div>
+  </div>
+  <div class="timer" id="timer">08:00</div>
+  <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px;color:var(--muted);margin:8px 0 32px" data-t="mins_remaining">MINUTES REMAINING</div>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;width:100%;max-width:340px;margin-bottom:20px" id="g-chips"></div>
+  <div class="hint-box">
+    <div class="hint-title" id="g-hint-lbl">// POSSIBLE LOCATIONS</div>
+    <div id="g-hint-list" style="display:grid;grid-template-columns:1fr 1fr;gap:4px"></div>
+  </div>
+  <div class="gap"></div>
+  <div style="display:flex;gap:8px;width:100%;max-width:340px">
+    <button class="btn" onclick="pauseResume()" id="pause-btn" style="flex:1;font-size:18px" data-t="pause">⏸ PAUSE</button>
+    <button class="btn btn-d" onclick="goTo('s-vote')" style="flex:1;font-size:18px" data-t="vote_btn">VOTE</button>
+  </div>
+  <div class="gap-s"></div>
+  <button class="btn btn-m" onclick="openEndModal()" data-t="end_game">END GAME</button>
+</div>
+
+<!-- ══ VOTE ══ -->
+<div class="screen" id="s-vote">
+  <button class="nb" onclick="goTo('s-game')">← <span data-t="back">BACK</span></button>
+  <div style="font-family:'Bebas Neue',cursive;font-size:32px;letter-spacing:6px;color:var(--accent)" data-t="vote_title">VOTE</div>
+  <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:4px;color:var(--muted);margin:4px 0 24px" data-t="who_spy">who is the spy?</div>
+  <div class="st" data-t="select_suspect">SELECT SUSPECT</div>
+  <div id="vote-list" style="width:100%;max-width:340px"></div>
+  <div class="gap"></div>
+  <button class="btn btn-d" id="vote-confirm" onclick="confirmVote()" style="display:none" data-t="confirm_acc">CONFIRM ACCUSATION</button>
+  <div class="gap-s"></div>
+  <div class="st" style="margin-top:8px" data-t="spy_reveal_lbl">SPY REVEAL</div>
+  <div class="info" style="text-align:left;max-width:340px;width:100%;margin-bottom:12px" data-t="spy_reveal_hint">Spy can reveal and guess to win.</div>
+  <button class="btn btn-g" onclick="goTo('s-spy-guess')" data-t="spy_reveals">SPY REVEALS THEMSELVES</button>
+</div>
+
+<!-- ══ SPY GUESS ══ -->
+<div class="screen" id="s-spy-guess">
+  <button class="nb" onclick="goTo('s-vote')">← <span data-t="back">BACK</span></button>
+  <div style="font-family:'Bebas Neue',cursive;font-size:32px;color:var(--spy);text-shadow:0 0 30px rgba(255,60,90,.5)" data-t="spy_label">SPY</div>
+  <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:4px;color:var(--muted);margin:4px 0 24px" data-t="guess_answer">GUESS THE ANSWER</div>
+  <div class="st" id="spy-guess-lbl" data-t="possible_locs">POSSIBLE ANSWERS</div>
+  <div class="loc-grid" id="spy-guess-list"></div>
+</div>
+
+<!-- ══ RESULT ══ -->
+<div class="screen" id="s-result">
+  <div id="res-icon" style="font-size:72px;margin-bottom:16px">🎯</div>
+  <div id="res-title" style="font-family:'Bebas Neue',cursive;font-size:52px;letter-spacing:4px;margin-bottom:8px"></div>
+  <div id="res-sub" style="font-family:'Share Tech Mono',monospace;font-size:13px;color:var(--muted);letter-spacing:2px;text-align:center;line-height:1.8;margin-bottom:32px;white-space:pre-line"></div>
+  <button class="btn btn-g" onclick="startGame()" data-t="play_again">PLAY AGAIN</button>
+  <div class="gap-s"></div>
+  <button class="btn btn-m" onclick="goTo('s-home')" data-t="main_menu">MAIN MENU</button>
+</div>
+
+<!-- ══ PREMIUM ══ -->
+<div class="screen" id="s-premium" style="justify-content:flex-start;padding-top:60px">
+  <button class="nb" onclick="goTo('s-home')">← <span data-t="back">BACK</span></button>
+  <div style="font-family:'Bebas Neue',cursive;font-size:36px;color:var(--accent3);animation:glow-pulse 2s ease-in-out infinite" data-t="premium_title">PREMIUM</div>
+  <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:4px;color:var(--muted);margin:4px 0 20px" data-t="premium_sub">go ad-free forever</div>
+  <div class="pc"><div class="pc-t" data-t="p1t">🚫 No Ads Ever</div><div class="pc-d" data-t="p1d">Remove all ads permanently. Play uninterrupted every game.</div></div>
+  <div class="pc"><div class="pc-t" data-t="p2t">✏️ Custom Categories</div><div class="pc-d" data-t="p2d">Create your own categories with custom names and roles for your group.</div></div>
+  <div class="pc"><div class="pc-t" data-t="p3t">📊 Game History & Stats</div><div class="pc-d" data-t="p3d">Track every round — wins, catches, spy success rate across sessions.</div></div>
+  <div class="pc"><div class="pc-t" data-t="p4t">🔓 All Packs Unlocked</div><div class="pc-d" data-t="p4d">Access every content pack including future ones as they release.</div></div>
+  <div style="font-family:'Bebas Neue',cursive;font-size:48px;color:var(--accent3);text-align:center;animation:glow-pulse 2s ease-in-out infinite;margin:16px 0 4px">$1.99</div>
+  <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:3px;text-align:center;margin-bottom:20px" data-t="one_time">ONE-TIME · NO SUBSCRIPTION · FOREVER</div>
+  <button class="shimmer" onclick="handlePurchase()" style="margin-bottom:10px" data-t="unlock_premium">⭐ UNLOCK PREMIUM</button>
+  <button class="btn btn-m" onclick="goTo('s-home')" data-t="maybe_later">MAYBE LATER</button>
+  <div class="gap"></div>
+  <div class="info" data-t="no_fees">Pay once. Keep forever. No hidden fees.</div>
+  <div class="gap-l"></div>
+</div>
+
+<!-- ══ HISTORY (Premium) ══ -->
+<div class="screen" id="s-history" style="justify-content:flex-start;padding-top:60px">
+  <button class="nb" onclick="goTo('s-home')">← <span data-t="back">BACK</span></button>
+  <div style="font-family:'Bebas Neue',cursive;font-size:32px;color:var(--accent)" data-t="history">GAME HISTORY</div>
+  <div class="gap"></div>
+  <div class="stat-grid" id="stat-grid"></div>
+  <div class="st" data-t="recent_games">RECENT GAMES</div>
+  <div id="history-list" style="width:100%;max-width:340px;max-height:400px;overflow-y:auto"></div>
+  <div class="gap-l"></div>
+</div>
+
+<!-- ══ CUSTOM CATEGORY (Premium) ══ -->
+<div class="screen" id="s-custom" style="justify-content:flex-start;padding-top:60px">
+  <button class="nb" onclick="goTo('s-settings')">← <span data-t="back">BACK</span></button>
+  <div style="font-family:'Bebas Neue',cursive;font-size:28px;color:var(--accent)" data-t="custom_cat">CUSTOM CATEGORY</div>
+  <div class="gap"></div>
+  <div class="st" data-t="cat_name">CATEGORY NAME</div>
+  <input type="text" id="custom-cat-name" maxlength="24" style="margin-bottom:16px" placeholder="e.g. My Neighborhood">
+  <div class="st" data-t="roles_lbl">ROLES (comma separated)</div>
+  <input type="text" id="custom-roles" maxlength="200" style="margin-bottom:16px" placeholder="e.g. Baker, Teacher, Doctor">
+  <button class="btn" onclick="saveCustomCat()" data-t="save_cat">SAVE CATEGORY</button>
+  <div class="gap"></div>
+  <div class="st" data-t="saved_cats">SAVED CATEGORIES</div>
+  <div id="custom-cat-list" style="width:100%;max-width:340px"></div>
+</div>
+
+<!-- ══ AD OVERLAY ══ -->
+<div class="ad-overlay" id="ad-overlay">
+  <div class="ad-box">
+    <div class="ad-label">ADVERTISEMENT</div>
+    <div style="font-family:'Bebas Neue',cursive;font-size:14px;letter-spacing:3px;color:var(--accent3);margin-bottom:8px" data-t="sponsored">SPONSORED</div>
+    <div class="ad-img" id="ad-img">🎮</div>
+    <div style="font-family:'Bebas Neue',cursive;font-size:20px;letter-spacing:3px;color:#fff;margin-bottom:4px" id="ad-headline">Download SpyFall Pro</div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:16px" id="ad-body">Remove ads for just $1.99</div>
+    <div class="ad-timer" id="ad-countdown">5</div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:2px;margin-bottom:12px" data-t="skip_in">SKIP IN</div>
+    <button class="btn" id="ad-skip" onclick="closeAd()" style="display:none" data-t="skip_ad">SKIP AD ✕</button>
+    <div class="gap-s"></div>
+    <button class="btn btn-g" onclick="goTo('s-premium');closeAd()" data-t="remove_ads">⭐ REMOVE ADS — $1.99</button>
+  </div>
+</div>
+
+<!-- ══ END MODAL ══ -->
+<div class="modal" id="modal-end">
+  <div class="modal-box">
+    <div style="font-family:'Bebas Neue',cursive;font-size:28px;letter-spacing:4px;color:var(--accent2)" data-t="end_modal_title">END MISSION?</div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:2px;color:var(--muted);margin:12px 0 28px;line-height:1.8" data-t="end_modal_body">The spy and answer will be revealed immediately.</div>
+    <button class="btn btn-d" onclick="doEndGame()" style="margin-bottom:10px" data-t="yes_end">YES, END GAME</button>
+    <button class="btn btn-m" onclick="cancelEnd()" data-t="cancel">CANCEL</button>
+  </div>
+</div>
+
+<div id="confetti" style="position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:100"></div>
+
+<script>
+// ════════════════════════════════
+// TRANSLATIONS
+// ════════════════════════════════
+const T = {
+  en:{
+    tagline:"classified intelligence game",new_mission:"NEW MISSION",how_to_play:"HOW TO PLAY",go_premium:"⭐ GO PREMIUM — $1.99",
+    history:"📊 GAME HISTORY",player_range:"3 — 12 AGENTS | PASS & PLAY",back:"BACK",
+    agents:"AGENTS",add_players:"add players (3–12)",add_agent:"ADD AGENT",add_btn:"+ ADD AGENT",roster:"ROSTER",configure:"CONFIGURE MISSION →",
+    settings:"SETTINGS",mission_params:"mission parameters",timer_lbl:"TIMER",duration:"Duration",spies_lbl:"SPIES",num_spies:"Number of Spies",packs_lbl:"CONTENT PACKS",launch:"LAUNCH MISSION →",
+    pass_to:"PASS PHONE TO",dont_show:"DO NOT SHOW SCREEN\nUNTIL RECEIVED",i_have_phone:"I HAVE THE PHONE →",
+    classified:"// CLASSIFIED — EYES ONLY",spy_label:"SPY",guess_answer:"GUESS THE ANSWER",memorize:"MEMORIZE & PASS BACK",done_pass:"DONE — PASS PHONE →",all_ready:"ALL READY — START MISSION →",
+    agents_lbl:"AGENTS",round_lbl:"ROUND",spies_lbl2:"SPIES",mins_remaining:"MINUTES REMAINING",pause:"⏸ PAUSE",resume:"▶ RESUME",vote_btn:"VOTE",end_game:"END GAME",
+    vote_title:"VOTE",who_spy:"who is the spy?",select_suspect:"SELECT SUSPECT",confirm_acc:"CONFIRM ACCUSATION",spy_reveal_lbl:"SPY REVEAL",spy_reveal_hint:"Spy can reveal and guess to win.",spy_reveals:"SPY REVEALS THEMSELVES",
+    possible_locs:"POSSIBLE ANSWERS",
+    play_again:"PLAY AGAIN",main_menu:"MAIN MENU",
+    premium_title:"PREMIUM",premium_sub:"go ad-free forever",p1t:"🚫 No Ads Ever",p1d:"Remove all ads permanently. Play uninterrupted every game.",p2t:"✏️ Custom Categories",p2d:"Create your own categories with custom names and roles.",p3t:"📊 Game History & Stats",p3d:"Track every round — wins, catches, spy success rate.",p4t:"🔓 All Packs Unlocked",p4d:"Access every content pack including future ones.",one_time:"ONE-TIME · NO SUBSCRIPTION · FOREVER",unlock_premium:"⭐ UNLOCK PREMIUM",maybe_later:"MAYBE LATER",no_fees:"Pay once. Keep forever. No hidden fees.",
+    sponsored:"SPONSORED",skip_in:"SKIP IN",skip_ad:"SKIP AD ✕",remove_ads:"⭐ REMOVE ADS — $1.99",
+    end_modal_title:"END MISSION?",end_modal_body:"The spy and answer will be revealed immediately.",yes_end:"YES, END GAME",cancel:"CANCEL",
+    custom_cat:"CUSTOM CATEGORY",cat_name:"CATEGORY NAME",roles_lbl:"ROLES (comma separated)",save_cat:"SAVE CATEGORY",saved_cats:"SAVED CATEGORIES",
+    recent_games:"RECENT GAMES",
+    res_agents_win:"AGENTS WIN",res_spy_wins:"SPY WINS",res_game_ended:"GAME ENDED",
+    was_spy:"WAS THE SPY",wrong_acc:"WRONG ACCUSATION",innocent:"was innocent",correct_guess:"CORRECTLY GUESSED",spy_wrong:"SPY GUESSED WRONG",game_early:"Game ended early",spy_was:"Spy was",category_was:"Category"
+  },
+  tr:{
+    tagline:"gizli istihbarat oyunu",new_mission:"YENİ GÖREV",how_to_play:"NASIL OYNANIR",go_premium:"⭐ PREMİUM OL — $1.99",
+    history:"📊 OYUN GEÇMİŞİ",player_range:"3 — 12 AJAN | SIRA USULÜ",back:"GERİ",
+    agents:"AJANLAR",add_players:"oyuncu ekle (3–12)",add_agent:"AJAN EKLE",add_btn:"+ AJAN EKLE",roster:"KADRO",configure:"GÖREVİ YAPILANDIR →",
+    settings:"AYARLAR",mission_params:"görev parametreleri",timer_lbl:"ZAMANLAYICI",duration:"Süre",spies_lbl:"CASUSLARI",num_spies:"Casus Sayısı",packs_lbl:"İÇERİK PAKETLERİ",launch:"GÖREVİ BAŞLAT →",
+    pass_to:"TELEFONU VER",dont_show:"TELEFONU ALANA KADAR\nEKRANI GÖSTERMEYİN",i_have_phone:"TELEFON BENİMDE →",
+    classified:"// GİZLİ — SADECE SEN GÖR",spy_label:"CASUS",guess_answer:"CEVABI TAHMİN ET",memorize:"EZBERLE VE GERİ VER",done_pass:"TAMAM — TELEFONU VER →",all_ready:"HAZIR — GÖREVİ BAŞLAT →",
+    agents_lbl:"AJAN",round_lbl:"TUR",spies_lbl2:"CASUS",mins_remaining:"KALAN DAKİKA",pause:"⏸ DURDUR",resume:"▶ DEVAM",vote_btn:"OY VER",end_game:"OYUNU BİTİR",
+    vote_title:"OY VER",who_spy:"casus kim?",select_suspect:"ŞÜPHELİ SEÇ",confirm_acc:"SUÇLAMANI ONAYLA",spy_reveal_lbl:"CASUS İFŞASI",spy_reveal_hint:"Casus kendini açıklayıp tahmin edebilir.",spy_reveals:"CASUS KENDİNİ AÇIKLIYOR",
+    possible_locs:"OLASI CEVAPLAR",
+    play_again:"TEKRAR OYNA",main_menu:"ANA MENÜ",
+    premium_title:"PREMİUM",premium_sub:"sonsuza kadar reklamlara veda et",p1t:"🚫 Hiç Reklam Yok",p1d:"Tüm reklamları kalıcı olarak kaldır.",p2t:"✏️ Özel Kategoriler",p2d:"Kendi kategorilerini isim ve rollerle oluştur.",p3t:"📊 Oyun Geçmişi & İstatistikler",p3d:"Her turu takip et — kazanma, yakalama oranları.",p4t:"🔓 Tüm Paketler Açık",p4d:"Mevcut ve gelecekteki tüm paketlere erişim.",one_time:"TEK SEFERLİK · ABONELİK YOK · SONSUZA KADAR",unlock_premium:"⭐ PREMİUMU AÇKLA",maybe_later:"BELKI DAHA SONRA",no_fees:"Bir kez öde. Sonsuza kadar sahip ol.",
+    sponsored:"REKLAM",skip_in:"ATLA",skip_ad:"REKLAMLARI GEÇ ✕",remove_ads:"⭐ REKLAMLARI KALDIR — $1.99",
+    end_modal_title:"GÖREVİ BİTİR?",end_modal_body:"Casus ve cevap hemen açıklanacak.",yes_end:"EVET, BİTİR",cancel:"İPTAL",
+    custom_cat:"ÖZEL KATEGORİ",cat_name:"KATEGORİ ADI",roles_lbl:"ROLLER (virgülle ayır)",save_cat:"KATEGORİYİ KAYDET",saved_cats:"KAYDEDİLMİŞ KATEGORİLER",
+    recent_games:"SON OYUNLAR",
+    res_agents_win:"AJANLAR KAZANDI",res_spy_wins:"CASUS KAZANDI",res_game_ended:"OYUN BİTTİ",
+    was_spy:"CASUSTU",wrong_acc:"YANLIŞ SUÇLAMA",innocent:"masumdur",correct_guess:"DOĞRU TAHMİN",spy_wrong:"CASUS YANLIŞ TAHMİN ETTİ",game_early:"Oyun erken bitti",spy_was:"Casus",category_was:"Kategori"
+  },
+  es:{
+    tagline:"juego de inteligencia secreta",new_mission:"NUEVA MISIÓN",how_to_play:"CÓMO JUGAR",go_premium:"⭐ IR PREMIUM — $1.99",
+    history:"📊 HISTORIAL",player_range:"3 — 12 AGENTES | PASAR Y JUGAR",back:"ATRÁS",
+    agents:"AGENTES",add_players:"añadir jugadores (3–12)",add_agent:"AÑADIR AGENTE",add_btn:"+ AÑADIR AGENTE",roster:"LISTA",configure:"CONFIGURAR MISIÓN →",
+    settings:"AJUSTES",mission_params:"parámetros de misión",timer_lbl:"TEMPORIZADOR",duration:"Duración",spies_lbl:"ESPÍAS",num_spies:"Número de Espías",packs_lbl:"PAQUETES DE CONTENIDO",launch:"LANZAR MISIÓN →",
+    pass_to:"PASA EL TELÉFONO A",dont_show:"NO MUESTRES LA PANTALLA\nHASTA RECIBIRLO",i_have_phone:"YA TENGO EL TELÉFONO →",
+    classified:"// CLASIFICADO — SOLO TÚ VES",spy_label:"ESPÍA",guess_answer:"ADIVINA LA RESPUESTA",memorize:"MEMORIZA Y DEVUELVE",done_pass:"LISTO — PASA EL TELÉFONO →",all_ready:"TODOS LISTOS — INICIAR MISIÓN →",
+    agents_lbl:"AGENTES",round_lbl:"RONDA",spies_lbl2:"ESPÍAS",mins_remaining:"MINUTOS RESTANTES",pause:"⏸ PAUSA",resume:"▶ REANUDAR",vote_btn:"VOTAR",end_game:"TERMINAR",
+    vote_title:"VOTAR",who_spy:"¿quién es el espía?",select_suspect:"SELECCIONA SOSPECHOSO",confirm_acc:"CONFIRMAR ACUSACIÓN",spy_reveal_lbl:"REVELACIÓN DEL ESPÍA",spy_reveal_hint:"El espía puede revelarse y adivinar para ganar.",spy_reveals:"EL ESPÍA SE REVELA",
+    possible_locs:"POSIBLES RESPUESTAS",
+    play_again:"JUGAR DE NUEVO",main_menu:"MENÚ PRINCIPAL",
+    premium_title:"PREMIUM",premium_sub:"sin anuncios para siempre",p1t:"🚫 Sin Anuncios",p1d:"Elimina todos los anuncios permanentemente.",p2t:"✏️ Categorías Personalizadas",p2d:"Crea tus propias categorías con nombres y roles.",p3t:"📊 Historial y Estadísticas",p3d:"Rastrea cada ronda — victorias, capturas, tasa de éxito.",p4t:"🔓 Todos los Paquetes",p4d:"Accede a todos los paquetes de contenido.",one_time:"PAGO ÚNICO · SIN SUSCRIPCIÓN · PARA SIEMPRE",unlock_premium:"⭐ DESBLOQUEAR PREMIUM",maybe_later:"QUIZÁS DESPUÉS",no_fees:"Paga una vez. Conserva para siempre.",
+    sponsored:"PATROCINADO",skip_in:"SALTAR EN",skip_ad:"SALTAR ANUNCIO ✕",remove_ads:"⭐ QUITAR ANUNCIOS — $1.99",
+    end_modal_title:"¿TERMINAR MISIÓN?",end_modal_body:"El espía y la respuesta se revelarán inmediatamente.",yes_end:"SÍ, TERMINAR",cancel:"CANCELAR",
+    custom_cat:"CATEGORÍA PERSONALIZADA",cat_name:"NOMBRE DE CATEGORÍA",roles_lbl:"ROLES (separados por comas)",save_cat:"GUARDAR CATEGORÍA",saved_cats:"CATEGORÍAS GUARDADAS",
+    recent_games:"PARTIDAS RECIENTES",
+    res_agents_win:"¡AGENTES GANAN!",res_spy_wins:"¡ESPÍA GANA!",res_game_ended:"JUEGO TERMINADO",
+    was_spy:"ERA EL ESPÍA",wrong_acc:"ACUSACIÓN INCORRECTA",innocent:"era inocente",correct_guess:"ADIVINÓ CORRECTAMENTE",spy_wrong:"EL ESPÍA FALLÓ",game_early:"El juego terminó antes",spy_was:"Espía",category_was:"Categoría"
+  }
+};
+
+// ════════════════════════════════
+// HELPERS — localized name/role getters
+// ════════════════════════════════
+function getName(item){
+  if(!item) return '?';
+  if(typeof item.name==='object') return item.name[lang]||item.name.en;
+  // has tr/es overrides?
+  if(lang==='tr'&&item.tr) return item.tr;
+  if(lang==='es'&&item.es) return item.es;
+  return item.name;
+}
+function getRoles(item){
+  if(!item) return [];
+  if(lang==='tr'&&item.rolesTr) return item.rolesTr;
+  if(lang==='es'&&item.rolesEs) return item.rolesEs;
+  return item.roles;
+}
+
+// ════════════════════════════════
+// PACKS
+// ════════════════════════════════
+const PACKS = {
+  classic:{emoji:"🏢",label:{en:"LOCATION",tr:"KONUM",es:"LUGAR"},plural:{en:"LOCATIONS",tr:"KONUMLAR",es:"LUGARES"},items:[
+    {name:"Hospital",tr:"Hastane",es:"Hospital",roles:["Doctor","Nurse","Patient","Surgeon","Receptionist","Paramedic"],rolesTr:["Doktor","Hemşire","Hasta","Cerrah","Resepsiyonist","Paramedik"],rolesEs:["Doctor","Enfermera","Paciente","Cirujano","Recepcionista","Paramédico"]},
+    {name:"Airport",tr:"Havalimanı",es:"Aeropuerto",roles:["Pilot","Passenger","Security","Baggage Handler","Flight Attendant","Customs Officer"],rolesTr:["Pilot","Yolcu","Güvenlik","Bagaj Görevlisi","Hostes","Gümrük Memuru"],rolesEs:["Piloto","Pasajero","Seguridad","Maletero","Auxiliar de Vuelo","Aduanero"]},
+    {name:"Casino",tr:"Kumarhane",es:"Casino",roles:["Dealer","Security","Gambler","Bartender","Pit Boss","Cashier"],rolesTr:["Krupiye","Güvenlik","Kumarbaz","Barmen","Pit Boss","Kasiyer"],rolesEs:["Crupier","Seguridad","Jugador","Barman","Supervisor","Cajero"]},
+    {name:"Beach",tr:"Plaj",es:"Playa",roles:["Lifeguard","Tourist","Vendor","Surfer","Swimmer","Photographer"],rolesTr:["Cankurtaran","Turist","Satıcı","Sörfçü","Yüzücü","Fotoğrafçı"],rolesEs:["Socorrista","Turista","Vendedor","Surfista","Nadador","Fotógrafo"]},
+    {name:"Pirate Ship",tr:"Korsan Gemisi",es:"Barco Pirata",roles:["Captain","First Mate","Cook","Gunner","Navigator","Prisoner"],rolesTr:["Kaptan","Başçavuş","Aşçı","Topçu","Seyrüsefer","Mahkum"],rolesEs:["Capitán","Primer Oficial","Cocinero","Artillero","Navegante","Prisionero"]},
+    {name:"Restaurant",tr:"Restoran",es:"Restaurante",roles:["Chef","Waiter","Manager","Dishwasher","Food Critic","Customer"],rolesTr:["Şef","Garson","Müdür","Bulaşıkçı","Yemek Eleştirmeni","Müşteri"],rolesEs:["Chef","Camarero","Gerente","Lavaplatos","Crítico","Cliente"]},
+    {name:"Bank",tr:"Banka",es:"Banco",roles:["Teller","Manager","Security","Customer","Loan Officer","Janitor"],rolesTr:["Veznedar","Müdür","Güvenlik","Müşteri","Kredi Yetkilisi","Temizlikçi"],rolesEs:["Cajero","Gerente","Guardia","Cliente","Oficial de Préstamos","Conserje"]},
+    {name:"Police Station",tr:"Karakol",es:"Comisaría",roles:["Detective","Officer","Chief","Criminal","Lawyer","Dispatcher"],rolesTr:["Dedektif","Memur","Komiser","Suçlu","Avukat","Operatör"],rolesEs:["Detective","Policía","Jefe","Criminal","Abogado","Operador"]},
+    {name:"Cinema",tr:"Sinema",es:"Cine",roles:["Projectionist","Cashier","Usher","Director","Actor","Audience"],rolesTr:["Makinist","Biletçi","Yer Gösterici","Yönetmen","Oyuncu","Seyirci"],rolesEs:["Proyeccionista","Taquillero","Acomodador","Director","Actor","Espectador"]},
+    {name:"School",tr:"Okul",es:"Escuela",roles:["Teacher","Principal","Student","Janitor","Coach","Librarian"],rolesTr:["Öğretmen","Müdür","Öğrenci","Hademe","Antrenör","Kütüphaneci"],rolesEs:["Profesor","Director","Estudiante","Bedel","Entrenador","Bibliotecario"]},
+    {name:"Military Base",tr:"Askeri Üs",es:"Base Militar",roles:["General","Soldier","Engineer","Cook","Medic","Spy"],rolesTr:["General","Asker","Mühendis","Aşçı","Sağlıkçı","Casus"],rolesEs:["General","Soldado","Ingeniero","Cocinero","Médico","Espía"]},
+    {name:"Space Station",tr:"Uzay İstasyonu",es:"Estación Espacial",roles:["Commander","Scientist","Astronaut","Engineer","Doctor","Mechanic"],rolesTr:["Komutan","Bilim İnsanı","Astronot","Mühendis","Doktor","Teknisyen"],rolesEs:["Comandante","Científico","Astronauta","Ingeniero","Doctor","Mecánico"]},
+    {name:"Hotel",tr:"Otel",es:"Hotel",roles:["Manager","Receptionist","Housekeeper","Concierge","Guest","Bellhop"],rolesTr:["Müdür","Resepsiyonist","Oda Görevlisi","Konsiyerj","Misafir","Bellboy"],rolesEs:["Gerente","Recepcionista","Camarera","Conserje","Huésped","Botones"]},
+    {name:"Circus",tr:"Sirk",es:"Circo",roles:["Ringmaster","Clown","Acrobat","Trainer","Vendor","Magician"],rolesTr:["Sirk Müdürü","Palyaço","Akrobat","Eğitmen","Satıcı","Sihirbaz"],rolesEs:["Director","Payaso","Acróbata","Entrenador","Vendedor","Mago"]},
+    {name:"Supermarket",tr:"Süpermarket",es:"Supermercado",roles:["Manager","Cashier","Stocker","Customer","Security","Baker"],rolesTr:["Müdür","Kasiyer","Raf Görevlisi","Müşteri","Güvenlik","Fırıncı"],rolesEs:["Gerente","Cajero","Reponedor","Cliente","Guardia","Panadero"]},
+    {name:"Ocean Liner",tr:"Yolcu Gemisi",es:"Crucero",roles:["Captain","Crew","Passenger","Chef","Entertainer","Engineer"],rolesTr:["Kaptan","Mürettebat","Yolcu","Şef","Sanatçı","Mühendis"],rolesEs:["Capitán","Tripulación","Pasajero","Chef","Animador","Ingeniero"]},
+  ]},
+  extreme:{emoji:"☠️",label:{en:"LOCATION",tr:"KONUM",es:"LUGAR"},plural:{en:"LOCATIONS",tr:"KONUMLAR",es:"LUGARES"},items:[
+    {name:"Nuclear Plant",tr:"Nükleer Santral",es:"Central Nuclear",roles:["Engineer","Guard","Inspector","Scientist","Operator","Technician"],rolesTr:["Mühendis","Gardiyan","Müfettiş","Bilim İnsanı","Operatör","Teknisyen"],rolesEs:["Ingeniero","Guardia","Inspector","Científico","Operador","Técnico"]},
+    {name:"Arctic Base",tr:"Arktik Üs",es:"Base Ártica",roles:["Scientist","Explorer","Medic","Cook","Geologist","Radio Operator"],rolesTr:["Bilim İnsanı","Kaşif","Sağlıkçı","Aşçı","Jeolog","Telsizci"],rolesEs:["Científico","Explorador","Médico","Cocinero","Geólogo","Radiotelegrafista"]},
+    {name:"Submarine",tr:"Denizaltı",es:"Submarino",roles:["Captain","Navigator","Engineer","Cook","Torpedo Tech","Spy"],rolesTr:["Kaptan","Seyir Subayı","Mühendis","Aşçı","Torpido Teknisyeni","Casus"],rolesEs:["Capitán","Navegante","Ingeniero","Cocinero","Técnico de Torpedo","Espía"]},
+    {name:"Vampire Castle",tr:"Vampir Kalesi",es:"Castillo Vampiro",roles:["Count","Servant","Hunter","Victim","Witch","Bat"],rolesTr:["Kont","Uşak","Avcı","Kurban","Cadı","Yarasa"],rolesEs:["Conde","Sirviente","Cazador","Víctima","Bruja","Murciélago"]},
+    {name:"UFO",tr:"UFO",es:"OVNI",roles:["Alien Captain","Scientist","Abductee","Robot","Navigator","Probe"],rolesTr:["Uzaylı Kaptan","Bilim İnsanı","Kaçırılan","Robot","Seyrüsefer","Sonda"],rolesEs:["Capitán Alienígena","Científico","Abducido","Robot","Navegante","Sonda"]},
+    {name:"Time Machine",tr:"Zaman Makinesi",es:"Máquina del Tiempo",roles:["Inventor","Tourist","Historian","Guard","Paradox Agent","Mechanic"],rolesTr:["Mucit","Turist","Tarihçi","Gardiyan","Paradoks Ajanı","Tamirci"],rolesEs:["Inventor","Turista","Historiador","Guardia","Agente Paradoja","Mecánico"]},
+    {name:"Secret Lab",tr:"Gizli Laboratuvar",es:"Laboratorio Secreto",roles:["Lead Scientist","Lab Assistant","Security","Robot","Test Subject","Hacker"],rolesTr:["Baş Bilim İnsanı","Lab Asistanı","Güvenlik","Robot","Denek","Hacker"],rolesEs:["Científico Jefe","Asistente","Seguridad","Robot","Sujeto de Prueba","Hacker"]},
+    {name:"Witch Coven",tr:"Cadı Meclisi",es:"Aquelarre",roles:["High Witch","Apprentice","Familiar","Herbalist","Seer","Warlock"],rolesTr:["Baş Cadı","Çırak","Hayvan Yardımcı","Bitkici","Kahin","Büyücü"],rolesEs:["Gran Bruja","Aprendiz","Familiar","Herborista","Vidente","Hechicero"]},
+    {name:"Pyramid",tr:"Piramit",es:"Pirámide",roles:["Pharaoh","Priest","Slave","Architect","Guard","Archaeologist"],rolesTr:["Firavun","Rahip","Köle","Mimar","Gardiyan","Arkeolog"],rolesEs:["Faraón","Sacerdote","Esclavo","Arquitecto","Guardia","Arqueólogo"]},
+    {name:"Drug Cartel",tr:"Uyuşturucu Karteli",es:"Cártel de Drogas",roles:["Boss","Enforcer","Chemist","Smuggler","Lookout","Undercover Cop"],rolesTr:["Patron","Tetikçi","Kimyager","Kaçakçı","Gözcü","Gizli Ajan"],rolesEs:["Jefe","Sicario","Químico","Contrabandista","Vigía","Policía Encubierto"]},
+  ]},
+  musicians:{emoji:"🎵",label:{en:"MUSICIAN",tr:"MÜZİSYEN",es:"MÚSICO"},plural:{en:"MUSICIANS",tr:"MÜZİSYENLER",es:"MÚSICOS"},items:[
+    {name:"Bad Bunny",roles:["Superfan","Music Producer","Tour Manager","Backup Dancer","Interviewer","Roadie"],rolesTr:["Süper Hayran","Müzik Yapımcısı","Tur Menajer","Yedek Dansçı","Röportajcı","Roadie"],rolesEs:["Superfan","Productor Musical","Mánager de Gira","Bailarín de Respaldo","Entrevistador","Técnico"]},
+    {name:"Drake",roles:["Superfan","Ghost Writer","Tour Manager","DJ","Interviewer","Backup Dancer"],rolesTr:["Süper Hayran","Hayalet Yazar","Tur Menajer","DJ","Röportajcı","Yedek Dansçı"],rolesEs:["Superfan","Escritor Fantasma","Mánager de Gira","DJ","Entrevistador","Bailarín de Respaldo"]},
+    {name:"Kendrick Lamar",roles:["Superfan","Lyric Analyst","Beatmaker","Tour Manager","Journalist","Hype Man"],rolesTr:["Süper Hayran","Söz Analisti","Beat Yapıcı","Tur Menajer","Gazeteci","Hype Man"],rolesEs:["Superfan","Analista de Letras","Beatmaker","Mánager de Gira","Periodista","Animador"]},
+    {name:"Kanye West",roles:["Superfan","Fashion Designer","Producer","Ex-Collaborator","Interviewer","Security"],rolesTr:["Süper Hayran","Moda Tasarımcısı","Yapımcı","Eski İş Ortağı","Röportajcı","Güvenlik"],rolesEs:["Superfan","Diseñador de Moda","Productor","Ex-Colaborador","Entrevistador","Guardia"]},
+    {name:"Travis Scott",roles:["Superfan","Concert Staff","Tour Manager","Merch Vendor","Journalist","DJ"],rolesTr:["Süper Hayran","Konser Ekibi","Tur Menajer","Merch Satıcısı","Gazeteci","DJ"],rolesEs:["Superfan","Personal del Concierto","Mánager de Gira","Vendedor de Merch","Periodista","DJ"]},
+    {name:"21 Savage",roles:["Superfan","Studio Engineer","Tour Manager","Interviewer","Roadie","Backup Dancer"],rolesTr:["Süper Hayran","Stüdyo Mühendisi","Tur Menajer","Röportajcı","Roadie","Yedek Dansçı"],rolesEs:["Superfan","Ingeniero de Estudio","Mánager de Gira","Entrevistador","Técnico","Bailarín de Respaldo"]},
+    {name:"Lil Baby",roles:["Superfan","Music Producer","Hype Man","Tour Manager","Journalist","Security"],rolesTr:["Süper Hayran","Müzik Yapımcısı","Hype Man","Tur Menajer","Gazeteci","Güvenlik"],rolesEs:["Superfan","Productor Musical","Animador","Mánager de Gira","Periodista","Guardia"]},
+    {name:"Cardi B",roles:["Superfan","Stylist","Tour Manager","Backup Dancer","Interviewer","Publicist"],rolesTr:["Süper Hayran","Stilist","Tur Menajer","Yedek Dansçı","Röportajcı","Basın Sözcüsü"],rolesEs:["Superfan","Estilista","Mánager de Gira","Bailarín de Respaldo","Entrevistador","Publicista"]},
+    {name:"Nicki Minaj",roles:["Superfan","Wig Stylist","Tour Manager","Backup Dancer","Journalist","Publicist"],rolesTr:["Süper Hayran","Peruk Stilisti","Tur Menajer","Yedek Dansçı","Gazeteci","Basın Sözcüsü"],rolesEs:["Superfan","Estilista de Pelucas","Mánager de Gira","Bailarín de Respaldo","Periodista","Publicista"]},
+    {name:"Post Malone",roles:["Superfan","Tattoo Artist","Tour Manager","Guitarist","Roadie","Bartender"],rolesTr:["Süper Hayran","Dövme Sanatçısı","Tur Menajer","Gitarist","Roadie","Barmen"],rolesEs:["Superfan","Tatuador","Mánager de Gira","Guitarrista","Técnico","Bartender"]},
+    {name:"Taylor Swift",roles:["Swiftie","Backup Dancer","Tour Manager","Security","Journalist","Guitar Tech"],rolesTr:["Swiftie","Yedek Dansçı","Tur Menajer","Güvenlik","Gazeteci","Gitar Teknisyeni"],rolesEs:["Swiftie","Bailarín de Respaldo","Mánager de Gira","Guardia","Periodista","Técnico de Guitarra"]},
+    {name:"Billie Eilish",roles:["Superfan","Sound Engineer","Tour Manager","Fashion Designer","Journalist","Roadie"],rolesTr:["Süper Hayran","Ses Mühendisi","Tur Menajer","Moda Tasarımcısı","Gazeteci","Roadie"],rolesEs:["Superfan","Ingeniero de Sonido","Mánager de Gira","Diseñador de Moda","Periodista","Técnico"]},
+    {name:"Ariana Grande",roles:["Superfan","Vocal Coach","Tour Manager","Backup Dancer","Journalist","Publicist"],rolesTr:["Süper Hayran","Vokal Koç","Tur Menajer","Yedek Dansçı","Gazeteci","Basın Sözcüsü"],rolesEs:["Superfan","Coach Vocal","Mánager de Gira","Bailarín de Respaldo","Periodista","Publicista"]},
+    {name:"Bruno Mars",roles:["Superfan","Choreographer","Tour Manager","Backup Dancer","Journalist","Drummer"],rolesTr:["Süper Hayran","Koreograf","Tur Menajer","Yedek Dansçı","Gazeteci","Davulcu"],rolesEs:["Superfan","Coreógrafo","Mánager de Gira","Bailarín de Respaldo","Periodista","Baterista"]},
+    {name:"The Weeknd",roles:["Superfan","Lighting Designer","Tour Manager","DJ","Journalist","Stylist"],rolesTr:["Süper Hayran","Işık Tasarımcısı","Tur Menajer","DJ","Gazeteci","Stilist"],rolesEs:["Superfan","Diseñador de Luces","Mánager de Gira","DJ","Periodista","Estilista"]},
+    {name:"Lady Gaga",roles:["Little Monster","Costume Designer","Tour Manager","Backup Dancer","Journalist","Pianist"],rolesTr:["Little Monster","Kostüm Tasarımcısı","Tur Menajer","Yedek Dansçı","Gazeteci","Piyanist"],rolesEs:["Little Monster","Diseñador de Vestuario","Mánager de Gira","Bailarín de Respaldo","Periodista","Pianista"]},
+    {name:"SZA",roles:["Superfan","Sound Engineer","Tour Manager","Backup Dancer","Journalist","Stylist"],rolesTr:["Süper Hayran","Ses Mühendisi","Tur Menajer","Yedek Dansçı","Gazeteci","Stilist"],rolesEs:["Superfan","Ingeniero de Sonido","Mánager de Gira","Bailarín de Respaldo","Periodista","Estilista"]},
+    {name:"Sabrina Carpenter",roles:["Superfan","Choreographer","Tour Manager","Backup Dancer","Journalist","Stylist"],rolesTr:["Süper Hayran","Koreograf","Tur Menajer","Yedek Dansçı","Gazeteci","Stilist"],rolesEs:["Superfan","Coreógrafo","Mánager de Gira","Bailarín de Respaldo","Periodista","Estilista"]},
+    {name:"Dua Lipa",roles:["Superfan","Fashion Designer","Tour Manager","Backup Dancer","Journalist","DJ"],rolesTr:["Süper Hayran","Moda Tasarımcısı","Tur Menajer","Yedek Dansçı","Gazeteci","DJ"],rolesEs:["Superfan","Diseñador de Moda","Mánager de Gira","Bailarín de Respaldo","Periodista","DJ"]},
+    {name:"Olivia Rodrigo",roles:["Superfan","Guitar Tech","Tour Manager","Backup Dancer","Journalist","Publicist"],rolesTr:["Süper Hayran","Gitar Teknisyeni","Tur Menajer","Yedek Dansçı","Gazeteci","Basın Sözcüsü"],rolesEs:["Superfan","Técnico de Guitarra","Mánager de Gira","Bailarín de Respaldo","Periodista","Publicista"]},
+    {name:"Ed Sheeran",roles:["Superfan","Loop Pedal Tech","Tour Manager","Sound Engineer","Journalist","Roadie"],rolesTr:["Süper Hayran","Loop Pedal Teknisyeni","Tur Menajer","Ses Mühendisi","Gazeteci","Roadie"],rolesEs:["Superfan","Técnico de Loop Pedal","Mánager de Gira","Ingeniero de Sonido","Periodista","Técnico"]},
+    {name:"Justin Bieber",roles:["Belieber","Backup Dancer","Tour Manager","Stylist","Journalist","Publicist"],rolesTr:["Belieber","Yedek Dansçı","Tur Menajer","Stilist","Gazeteci","Basın Sözcüsü"],rolesEs:["Belieber","Bailarín de Respaldo","Mánager de Gira","Estilista","Periodista","Publicista"]},
+    {name:"Peso Pluma",roles:["Superfan","Music Producer","Tour Manager","Norteño Guitarist","Journalist","Security"],rolesTr:["Süper Hayran","Müzik Yapımcısı","Tur Menajer","Norteño Gitaristi","Gazeteci","Güvenlik"],rolesEs:["Superfan","Productor Musical","Mánager de Gira","Guitarrista Norteño","Periodista","Guardia"]},
+    {name:"Morgan Wallen",roles:["Superfan","Guitar Tech","Tour Manager","Roadie","Journalist","Sound Engineer"],rolesTr:["Süper Hayran","Gitar Teknisyeni","Tur Menajer","Roadie","Gazeteci","Ses Mühendisi"],rolesEs:["Superfan","Técnico de Guitarra","Mánager de Gira","Técnico","Periodista","Ingeniero de Sonido"]},
+  ]},
+  animals:{emoji:"🐾",label:{en:"ANIMAL",tr:"HAYVAN",es:"ANIMAL"},plural:{en:"ANIMALS",tr:"HAYVANLAR",es:"ANIMALES"},items:[
+    {name:"Lion",tr:"Aslan",es:"León",roles:["Pride Leader","Young Cub","Lioness Hunter","Injured Elder","Territory Marker","Lazy Male"],rolesTr:["Sürü Lideri","Yavru","Dişi Aslan Avcısı","Yaralı Yaşlı","Bölge İşaretçisi","Tembel Erkek"],rolesEs:["Líder de Manada","Cachorro","Leona Cazadora","Anciano Herido","Marcador de Territorio","Macho Perezoso"]},
+    {name:"Dolphin",tr:"Yunus",es:"Delfín",roles:["Pod Leader","Baby Calf","Echolocation Expert","Trick Performer","Fisherman's Rival","Deep Diver"],rolesTr:["Sürü Lideri","Bebek Yavru","Ekolokasyon Uzmanı","Numara Yapan","Balıkçı Rakibi","Derin Dalıcı"],rolesEs:["Líder de Grupo","Cría","Experto en Ecolocalización","Acróbata","Rival del Pescador","Buceador"]},
+    {name:"Eagle",tr:"Kartal",es:"Águila",roles:["Alpha Flyer","Egg Guardian","Fledgling","Scavenger","Nest Builder","Fish Catcher"],rolesTr:["Baş Uçucu","Yuva Koruyucu","Tüy Değiştiren","Leş Yiyici","Yuva Yapan","Balık Yakalayan"],rolesEs:["Piloto Alfa","Guardián de Huevos","Polluelo","Carroñero","Constructor de Nido","Pescador"]},
+    {name:"Wolf",tr:"Kurt",es:"Lobo",roles:["Alpha","Beta","Omega","Pup","Lone Wolf","Pack Hunter"],rolesTr:["Alfa","Beta","Omega","Yavru","Yalnız Kurt","Sürü Avcısı"],rolesEs:["Alfa","Beta","Omega","Cachorro","Lobo Solitario","Cazador de Manada"]},
+    {name:"Elephant",tr:"Fil",es:"Elefante",roles:["Matriarch","Bull","Calf","Elder","Orphan","Mud Bather"],rolesTr:["Anaerkil Lider","Erkek Fil","Yavru","Yaşlı","Yetim","Çamur Banyocusu"],rolesEs:["Matriarca","Macho","Cría","Anciano","Huérfano","Bañista de Barro"]},
+    {name:"Chimpanzee",tr:"Şempanze",es:"Chimpancé",roles:["Alpha Male","Tool User","Baby","Groomer","Forager","Aggressive Rival"],rolesTr:["Alfa Erkek","Alet Kullanan","Bebek","Tımar Eden","Yiyecek Arayan","Saldırgan Rakip"],rolesEs:["Macho Alfa","Usar Herramientas","Bebé","Acicalador","Forrajeador","Rival Agresivo"]},
+    {name:"Shark",tr:"Köpekbalığı",es:"Tiburón",roles:["Great White","Pilot Fish Friend","Baby Shark","Scavenger","Deep Diver","Reef Patroller"],rolesTr:["Büyük Beyaz","Pilot Balığı Arkadaşı","Bebek Köpekbalığı","Leş Yiyici","Derin Dalıcı","Resif Devriyesi"],rolesEs:["Gran Blanco","Amigo Pez Piloto","Bebé Tiburón","Carroñero","Buceador","Patrullador de Arrecife"]},
+    {name:"Penguin",tr:"Penguen",es:"Pingüino",roles:["Colony Leader","Egg Warmer","Chick","Swimmer","Waddler","Krill Hunter"],rolesTr:["Koloni Lideri","Yumurta Isıtıcı","Civciv","Yüzücü","Paytak Yürüyen","Kril Avcısı"],rolesEs:["Líder de Colonia","Incubador","Polluelo","Nadador","Caminante Torpe","Cazador de Kril"]},
+    {name:"Gorilla",tr:"Goril",es:"Gorila",roles:["Silverback","Young Male","Female","Infant","Forager","Leaf Bed Builder"],rolesTr:["Gümüş Sırt","Genç Erkek","Dişi","Bebek","Yiyecek Arayan","Yaprak Yatağı Yapan"],rolesEs:["Lomo Plateado","Macho Joven","Hembra","Cría","Forrajeador","Constructor de Cama"]},
+    {name:"Cheetah",tr:"Çita",es:"Guepardo",roles:["Speed Runner","Ambush Hunter","Cub","Injured Adult","Territory Marker","Prey Watcher"],rolesTr:["Hız Koşucusu","Pusu Kurucu","Yavru","Yaralı Yetişkin","Bölge İşaretçisi","Av Gözcüsü"],rolesEs:["Corredor Veloz","Cazador Emboscado","Cachorro","Adulto Herido","Marcador","Observador de Presa"]},
+    {name:"Octopus",tr:"Ahtapot",es:"Pulpo",roles:["Ink Sprayer","Mimic","Egg Guarder","Jar Opener","Color Changer","Cave Dweller"],rolesTr:["Mürekkep Sıkıcı","Taklitçi","Yumurta Koruyucu","Kavanozu Açan","Renk Değiştiren","Mağara Sakini"],rolesEs:["Lanzador de Tinta","Imitador","Guardián de Huevos","Abridor de Frascos","Cambiador de Color","Habitante de Cueva"]},
+    {name:"Crow",tr:"Karga",es:"Cuervo",roles:["Tool User","Nest Builder","Food Hider","Lookout","Trickster","Mirror Lover"],rolesTr:["Alet Kullanan","Yuva Yapan","Yiyecek Saklayan","Gözcü","Hileci","Ayna Sever"],rolesEs:["Usar Herramientas","Constructor de Nido","Escondedor","Vigía","Embaucador","Amante del Espejo"]},
+    {name:"Bear",tr:"Ayı",es:"Oso",roles:["Mama Bear","Cub","Salmon Catcher","Hibernator","Honey Thief","Territory Marker"],rolesTr:["Anne Ayı","Yavru","Somon Avcısı","Kış Uykusuna Yatan","Bal Hırsızı","Bölge İşaretçisi"],rolesEs:["Mamá Osa","Cachorro","Cazador de Salmón","Hibernador","Ladrón de Miel","Marcador de Territorio"]},
+    {name:"Meerkat",tr:"Surikat",es:"Suricato",roles:["Lookout","Pup","Forager","Babysitter","Tunnel Digger","Scorpion Eater"],rolesTr:["Gözcü","Yavru","Yiyecek Arayan","Bebek Bakıcı","Tünel Kazan","Akrep Yiyici"],rolesEs:["Vigía","Cachorro","Forrajeador","Niñera","Excavador","Comedor de Escorpiones"]},
+    {name:"Parrot",tr:"Papağan",es:"Loro",roles:["Mimic","Flock Leader","Baby","Fruit Eater","Escape Artist","Human Annoyer"],rolesTr:["Taklitçi","Sürü Lideri","Bebek","Meyve Yiyici","Kaçış Ustası","İnsan Rahatsız Eden"],rolesEs:["Imitador","Líder de Parvada","Bebé","Comedor de Frutas","Artista del Escape","Molestador Humano"]},
+    {name:"Ant",tr:"Karınca",es:"Hormiga",roles:["Queen","Soldier","Worker","Scout","Larva Guard","Leaf Cutter"],rolesTr:["Kraliçe","Asker","İşçi","Kaşif","Larva Koruyucu","Yaprak Kesici"],rolesEs:["Reina","Soldado","Obrera","Exploradora","Guardiana de Larvas","Cortadora de Hojas"]},
+    {name:"Whale",tr:"Balina",es:"Ballena",roles:["Song Singer","Calf","Navigator","Krill Eater","Deep Diver","Beach Strander"],rolesTr:["Şarkı Söyleyen","Yavru","Seyreden","Kril Yiyici","Derin Dalıcı","Sahile Vuran"],rolesEs:["Cantante","Cría","Navegante","Comedor de Kril","Buceador","Varado en Playa"]},
+    {name:"Fox",tr:"Tilki",es:"Zorro",roles:["Cunning Hunter","Pup","Scavenger","Urban Fox","Chicken Thief","Snow Diver"],rolesTr:["Kurnaz Avcı","Yavru","Leş Yiyici","Şehir Tilkisi","Tavuk Hırsızı","Kar Dalgıcı"],rolesEs:["Cazador Astuto","Cachorro","Carroñero","Zorro Urbano","Ladrón de Gallinas","Buceador de Nieve"]},
+    {name:"Peacock",tr:"Tavuskuşu",es:"Pavo Real",roles:["Display Master","Dull Peahen","Chick","Rival Male","Zoo Star","Feather Dropper"],rolesTr:["Yelpaze Ustası","Sönük Dişi","Civciv","Rakip Erkek","Hayvanat Bahçesi Yıldızı","Tüy Döken"],rolesEs:["Maestro de Exhibición","Pavona Aburrida","Polluelo","Macho Rival","Estrella del Zoo","Soltador de Plumas"]},
+    {name:"House Cat",tr:"Ev Kedisi",es:"Gato Doméstico",roles:["Lap Cat","Outdoor Hunter","Kitten","Grumpy Elder","Escape Artist","Food Bowl Guardian"],rolesTr:["Kucak Kedisi","Dış Mekan Avcısı","Yavru Kedi","Huysuz Yaşlı","Kaçış Ustası","Mama Kabı Koruyucu"],rolesEs:["Gato Falda","Cazador Exterior","Gatito","Anciano Gruñón","Artista del Escape","Guardián del Plato"]},
+    {name:"Dog",tr:"Köpek",es:"Perro",roles:["Loyal Pet","Stray","Puppy","Working Dog","Show Dog","Guard Dog"],rolesTr:["Sadık Evcil","Sokak Köpeği","Yavru","Çalışan Köpek","Şov Köpeği","Koruma Köpeği"],rolesEs:["Mascota Leal","Callejero","Cachorro","Perro de Trabajo","Perro de Show","Perro Guardián"]},
+    {name:"Crocodile",tr:"Timsah",es:"Cocodrilo",roles:["Ambush Hunter","Nest Guard","Hatchling","Sunbather","Death Roller","River Patroller"],rolesTr:["Pusu Avcısı","Yuva Koruyucu","Yeni Yavru","Güneşlenen","Ölüm Dönüşü Yapan","Nehir Devriyesi"],rolesEs:["Cazador Emboscado","Guardián de Nido","Cría Recién Nacida","Tomador de Sol","Giro Mortal","Patrullador del Río"]},
+  ]},
+  foods:{emoji:"🍽️",label:{en:"TURKISH FOOD",tr:"TÜRK YEMEĞİ",es:"COMIDA TURCA"},plural:{en:"TURKISH FOODS",tr:"TÜRK YEMEKLERİ",es:"COMIDAS TURCAS"},items:[
+    {name:"Döner Kebab",tr:"Döner Kebap",es:"Döner Kebab",roles:["Meat Carver","Bread Holder","Sauce Maker","Veggie Wrapper","Customer","Street Vendor"],rolesTr:["Et Kesici","Ekmek Tutucu","Sos Yapıcı","Salata Sarıcı","Müşteri","Seyyar Satıcı"],rolesEs:["Cortador de Carne","Sostén del Pan","Salsero","Envolvedor","Cliente","Vendedor Callejero"]},
+    {name:"Baklava",tr:"Baklava",es:"Baklava",roles:["Phyllo Layer","Syrup Pourer","Pistachio Grinder","Baker","Dessert Critic","Sweet Tooth"],rolesTr:["Yufka Katmanı","Şerbet Döken","Fıstık Öğüten","Fırıncı","Tatlı Eleştirmeni","Tatlı Düşkünü"],rolesEs:["Capas de Masa","Vertedor de Almíbar","Moledora de Pistacho","Panadero","Crítico","Goloso"]},
+    {name:"Lahmacun",tr:"Lahmacun",es:"Lahmacun",roles:["Dough Roller","Meat Spreader","Oven Tender","Lemon Squeezer","Roller Upper","Street Vendor"],rolesTr:["Hamur Açan","Et Süren","Fırın Görevlisi","Limon Sıkan","Sarıcı","Seyyar Satıcı"],rolesEs:["Extendedor de Masa","Esparcidor de Carne","Hornero","Exprimidor de Limón","Enrollador","Vendedor"]},
+    {name:"İskender Kebab",tr:"İskender Kebap",es:"İskender Kebab",roles:["Meat Slicer","Butter Melter","Tomato Sauce Maker","Yogurt Pourer","Pita Cutter","Restaurant Owner"],rolesTr:["Et Dilimleyici","Tereyağı Eriten","Domates Sosu Yapan","Yoğurt Döken","Ekmek Kesici","Restoran Sahibi"],rolesEs:["Cortador de Carne","Derretidor de Mantequilla","Salsero de Tomate","Vertedor de Yogur","Cortador de Pan","Dueño del Restaurante"]},
+    {name:"Manti",tr:"Mantı",es:"Manti",roles:["Dough Maker","Tiny Folder","Meat Filler","Yogurt Maker","Butter Burner","Garlic Crusher"],rolesTr:["Hamur Yapan","Küçük Katlayan","Et Dolduran","Yoğurt Yapan","Tereyağı Yakıcı","Sarımsak Ezen"],rolesEs:["Hacedor de Masa","Doblador Diminuto","Rellenador","Hacedor de Yogur","Quemador de Mantequilla","Machacador de Ajo"]},
+    {name:"Pide",tr:"Pide",es:"Pide",roles:["Dough Shaper","Topping Placer","Oven Tender","Cheese Melter","Egg Cracker","Customer"],rolesTr:["Hamur Şekillendiren","Malzeme Koyan","Fırın Görevlisi","Peynir Eriten","Yumurta Kıran","Müşteri"],rolesEs:["Formador de Masa","Colocador de Ingredientes","Hornero","Fundidor de Queso","Cascador de Huevo","Cliente"]},
+    {name:"Menemen",tr:"Menemen",es:"Menemen",roles:["Egg Cracker","Tomato Chopper","Pepper Cutter","Butter Melter","Spice Adder","Bread Dipper"],rolesTr:["Yumurta Kıran","Domates Doğrayan","Biber Kesici","Tereyağı Eriten","Baharat Ekleyen","Ekmek Bandıran"],rolesEs:["Cascador de Huevo","Picador de Tomate","Cortador de Pimiento","Fundidor de Mantequilla","Especiero","Mojador de Pan"]},
+    {name:"Çiğ Köfte",tr:"Çiğ Köfte",es:"Çiğ Köfte",roles:["Kneader","Spice Mixer","Pomegranate Pourer","Lettuce Wrapper","Lemon Squeezer","Street Vendor"],rolesTr:["Yoğuran","Baharat Karıştıran","Nar Ekşisi Döken","Marul Sarıcı","Limon Sıkan","Seyyar Satıcı"],rolesEs:["Amasador","Mezclador de Especias","Vertedor de Granada","Envolvedor de Lechuga","Exprimidor","Vendedor"]},
+    {name:"Adana Kebab",tr:"Adana Kebabı",es:"Kebab Adana",roles:["Spicy Meat Mixer","Skewer Packer","Grill Master","Tomato Griller","Bread Holder","Customer"],rolesTr:["Acı Et Karıştıran","Şiş Dolduran","Izgara Ustası","Domates Izgara Yapan","Ekmek Tutucu","Müşteri"],rolesEs:["Mezclador de Carne Picante","Ensartador","Parrillero","Asador de Tomate","Sostén del Pan","Cliente"]},
+    {name:"Simit",tr:"Simit",es:"Simit",roles:["Dough Twister","Sesame Dipper","Oven Baker","Tray Balancer","Tea Pairer","Street Seller"],rolesTr:["Hamur Büken","Susam Bandıran","Fırın Fırıncı","Tepsi Dengeleyen","Çay Eşleştiren","Sokak Satıcısı"],rolesEs:["Torcedor de Masa","Bañador en Sésamo","Panadero","Equilibrista de Bandeja","Maridador de Té","Vendedor Callejero"]},
+    {name:"Börek",tr:"Börek",es:"Börek",roles:["Phyllo Layer","Cheese Filler","Egg Washer","Oven Tender","Sesame Sprinkler","Baker"],rolesTr:["Yufka Katmanı","Peynir Dolduran","Yumurta Süren","Fırın Görevlisi","Susam Serpen","Fırıncı"],rolesEs:["Capas de Masa","Rellenador de Queso","Untador de Huevo","Hornero","Esparcidor de Sésamo","Panadero"]},
+    {name:"Mercimek Çorbası",tr:"Mercimek Çorbası",es:"Sopa de Lentejas",roles:["Lentil Boiler","Blender Operator","Lemon Squeezer","Cumin Toaster","Bread Dipper","Sick Patient"],rolesTr:["Mercimek Kaynatan","Blender Kullanan","Limon Sıkan","Kimyon Kavuran","Ekmek Bandıran","Hasta"],rolesEs:["Cocinador de Lentejas","Operador de Licuadora","Exprimidor","Tostador de Comino","Mojador de Pan","Paciente Enfermo"]},
+    {name:"Künefe",tr:"Künefe",es:"Künefe",roles:["Cheese Stringer","Pastry Fryer","Syrup Pourer","Pistachio Sprinkler","Dessert Critic","Baker"],rolesTr:["Peynir Uzatan","Kadayıf Kızartan","Şerbet Döken","Fıstık Serpen","Tatlı Eleştirmeni","Ustası"],rolesEs:["Estirador de Queso","Freidora de Masa","Vertedor de Almíbar","Esparcidor de Pistacho","Crítico","Pastelero"]},
+    {name:"Pilav",tr:"Pilav",es:"Pilaf",roles:["Rice Washer","Butter Melter","Steam Keeper","Vermicelli Toaster","Garnisher","Hungry Guest"],rolesTr:["Pirinç Yıkayan","Tereyağı Eriten","Buhar Bekçisi","Şehriye Kavuran","Garnitür Yapan","Aç Misafir"],rolesEs:["Lavador de Arroz","Fundidor de Mantequilla","Guardián del Vapor","Tostador de Fideos","Garnitura","Invitado Hambriento"]},
+    {name:"Tavuk Şiş",tr:"Tavuk Şiş",es:"Pollo en Brocheta",roles:["Chicken Marinator","Skewer Loader","Grill Turner","Yogurt Mixer","Bread Holder","Customer"],rolesTr:["Tavuk Marine Eden","Şiş Dolduran","Izgara Çeviren","Yoğurt Karıştıran","Ekmek Tutucu","Müşteri"],rolesEs:["Marinador de Pollo","Ensartador","Volteador de Parrilla","Mezclador de Yogur","Sostén del Pan","Cliente"]},
+    {name:"Kumpir",tr:"Kumpir",es:"Kumpir",roles:["Potato Baker","Butter Masher","Topping Stacker","Cheese Grater","Customer","Street Vendor"],rolesTr:["Patates Pişiren","Tereyağı Ezen","Malzeme Yığan","Peynir Renden","Müşteri","Seyyar Satıcı"],rolesEs:["Asador de Papa","Machacador de Mantequilla","Apilador de Toppings","Rallador de Queso","Cliente","Vendedor"]},
+    {name:"Ayran",tr:"Ayran",es:"Ayran",roles:["Yogurt Mixer","Froth Maker","Water Pourer","Salt Pincher","Döner Pairer","Street Vendor"],rolesTr:["Yoğurt Karıştıran","Köpük Yapan","Su Döken","Tuz Ekleyen","Döner Eşleştiren","Seyyar Satıcı"],rolesEs:["Mezclador de Yogur","Hacedor de Espuma","Vertedor de Agua","Pellizco de Sal","Maridador de Döner","Vendedor"]},
+    {name:"Halva",tr:"Helva",es:"Halva",roles:["Semolina Toaster","Sugar Syrup Maker","Butter Stirrer","Pine Nut Toaster","Mold Shaper","Mourning Guest"],rolesTr:["İrmik Kavuran","Şeker Şerbeti Yapan","Tereyağı Karıştıran","Fıstık Kavuran","Kalıba Döken","Taziye Misafiri"],rolesEs:["Tostador de Sémola","Hacedor de Almíbar","Revolvedor de Mantequilla","Tostador de Piñones","Moldeador","Invitado de Duelo"]},
+    {name:"Dolma",tr:"Dolma",es:"Dolma",roles:["Leaf Softener","Rice Filler","Lemon Squeezer","Pot Stacker","Yogurt Pourer","Grandma"],rolesTr:["Yaprak Yumuşatan","Pirinç Dolduran","Limon Sıkan","Tencere Yığan","Yoğurt Döken","Büyükanne"],rolesEs:["Ablandador de Hojas","Rellenador de Arroz","Exprimidor de Limón","Apilador de Ollas","Vertedor de Yogur","Abuela"]},
+    {name:"Sucuk",tr:"Sucuk",es:"Sucuk",roles:["Casing Stuffer","Garlic Mixer","Frying Pan Tender","Egg Pairer","Bread Slicer","Breakfast Guest"],rolesTr:["İç Dolduran","Sarımsak Karıştıran","Tava Bekçisi","Yumurta Eşleştiren","Ekmek Kesici","Kahvaltı Misafiri"],rolesEs:["Rellenador de Tripa","Mezclador de Ajo","Friidor","Maridador de Huevo","Cortador de Pan","Invitado del Desayuno"]},
+    {name:"Gözleme",tr:"Gözleme",es:"Gözleme",roles:["Dough Flattener","Cheese Stuffer","Spinach Washer","Griddle Turner","Lemon Squeezer","Market Vendor"],rolesTr:["Hamur Açan","Peynir Dolduran","Ispanak Yıkayan","Sac Çeviren","Limon Sıkan","Pazar Satıcısı"],rolesEs:["Extendedor de Masa","Rellenador de Queso","Lavador de Espinaca","Volteador de Plancha","Exprimidor","Vendedor de Mercado"]},
+    {name:"Lokum",tr:"Lokum",es:"Lokum",roles:["Rose Water Adder","Starch Stirrer","Mold Setter","Pistachio Embedder","Icing Sugar Roller","Tourist"],rolesTr:["Gül Suyu Ekleyen","Nişasta Karıştıran","Kalıba Döken","Fıstık Gömen","Pudra Şekeri Yuvarlayan","Turist"],rolesEs:["Añadidor de Agua de Rosas","Revolvedor de Almidón","Moldeador","Incrustador de Pistacho","Rolador de Azúcar","Turista"]},
+    {name:"Köfte",tr:"Köfte",es:"Köfte",roles:["Meat Kneader","Spice Mixer","Grill Tender","Bread Holder","Tomato Slicer","Mustard Squirter"],rolesTr:["Et Yoğuran","Baharat Karıştıran","Izgara Bekçisi","Ekmek Tutucu","Domates Dilimleyen","Hardal Sıkan"],rolesEs:["Amasador de Carne","Mezclador de Especias","Parrillero","Sostén del Pan","Cortador de Tomate","Mostacero"]},
+    {name:"Muhallebi",tr:"Muhallebi",es:"Muhallebi",roles:["Milk Heater","Starch Thickener","Rose Water Pourer","Cinnamon Sprinkler","Fridge Watcher","Dessert Lover"],rolesTr:["Süt Isıtan","Nişasta Koyulaştıran","Gül Suyu Döken","Tarçın Serpen","Buzdolabı Bekçisi","Tatlı Sever"],rolesEs:["Calentador de Leche","Espesador de Almidón","Vertedor de Agua de Rosas","Espolvoreador de Canela","Vigilante del Frío","Amante del Dulce"]},
+    {name:"Kısır",tr:"Kısır",es:"Kısır",roles:["Bulgur Soaker","Tomato Paste Mixer","Lemon Squeezer","Parsley Chopper","Walnut Crusher","Picnic Guest"],rolesTr:["Bulgur Islatan","Domates Salçası Karıştıran","Limon Sıkan","Maydanoz Doğrayan","Ceviz Kıran","Piknik Misafiri"],rolesEs:["Remojador de Bulgur","Mezclador de Pasta de Tomate","Exprimidor","Picador de Perejil","Machacador de Nuez","Invitado de Picnic"]},
+    {name:"Balık Ekmek",tr:"Balık Ekmek",es:"Sándwich de Pescado",roles:["Fisherman","Bread Holder","Onion Slicer","Grill Master","Ferry Passenger","Sauce Squirter"],rolesTr:["Balıkçı","Ekmek Tutucu","Soğan Dilimleyen","Izgara Ustası","Vapur Yolcusu","Sos Sıkan"],rolesEs:["Pescador","Sostén del Pan","Cortador de Cebolla","Parrillero","Pasajero del Ferry","Salsero"]},
+    {name:"İçli Köfte",tr:"İçli Köfte",es:"İçli Köfte",roles:["Outer Shell Maker","Meat Filler","Deep Fryer","Walnut Adder","Platter Arranger","Customer"],rolesTr:["Dış Kabuk Yapan","İç Dolduran","Kızartan","Ceviz Ekleyen","Tabak Düzenleyen","Müşteri"],rolesEs:["Hacedor de Capa","Rellenador de Carne","Freidora","Añadidor de Nuez","Arreglador de Bandeja","Cliente"]},
+    {name:"Tarhana Çorbası",tr:"Tarhana Çorbası",es:"Sopa de Tarhana",roles:["Tarhana Dissolver","Tomato Paste Adder","Butter Dropper","Mint Sprinkler","Patient Stirrer","Sick Guest"],rolesTr:["Tarhana Çözen","Salça Ekleyen","Tereyağı Damlatan","Nane Serpen","Sabırlı Karıştıran","Hasta Misafir"],rolesEs:["Disolvedor de Tarhana","Añadidor de Pasta de Tomate","Goteador de Mantequilla","Espolvoreador de Menta","Revolvedor Paciente","Invitado Enfermo"]},
+    {name:"Ezogelin Çorbası",tr:"Ezogelin Çorbası",es:"Sopa Ezogelin",roles:["Red Lentil Boiler","Bulgur Adder","Tomato Paste Stirrer","Mint Sprinkler","Butter Fryer","Cold Sufferer"],rolesTr:["Kırmızı Mercimek Kaynatan","Bulgur Ekleyen","Salça Karıştıran","Nane Serpen","Tereyağı Kızartan","Üşüyen"],rolesEs:["Cocinador de Lentejas Rojas","Añadidor de Bulgur","Revolvedor de Pasta","Espolvoreador de Menta","Freidora de Mantequilla","Persona con Frío"]},
+    {name:"Çorba Sofrası",tr:"Çorba Sofrası",es:"Mesa de Sopas",roles:["Soup Ladle","Bread Sharer","Salt Passer","Lemon Squeezer","Hungry Diner","Leftover Hoarder"],rolesTr:["Kepçe","Ekmek Paylaşan","Tuz Uzatan","Limon Sıkan","Aç Misafir","Artık Biriktiren"],rolesEs:["Cucharón","Compartidor de Pan","Pasador de Sal","Exprimidor","Comensal Hambriento","Acaparador de Sobras"]},
+  ]},
+  fashion:{emoji:"👗",label:{en:"FASHION BRAND",tr:"MODA MARKASI",es:"MARCA DE MODA"},plural:{en:"FASHION BRANDS",tr:"MODA MARKALARI",es:"MARCAS DE MODA"},items:[
+    {name:"Nike",tr:"Nike",es:"Nike",roles:["Athlete Endorser","Sneakerhead","Designer","Factory Worker","Store Manager","Just Do It Fan"],rolesTr:["Sporcu Sponsoru","Sneaker Meraklısı","Tasarımcı","Fabrika İşçisi","Mağaza Müdürü","Just Do It Hayranı"],rolesEs:["Patrocinador Atleta","Sneakerhead","Diseñador","Operario","Gerente","Fan de Just Do It"]},
+    {name:"Gucci",tr:"Gucci",es:"Gucci",roles:["Creative Director","Runway Model","VIP Customer","Seamstress","Store Guard","Influencer"],rolesTr:["Yaratıcı Direktör","Podyum Modeli","VIP Müşteri","Terzi","Mağaza Güvenliği","Influencer"],rolesEs:["Director Creativo","Modelo de Pasarela","Cliente VIP","Costurera","Guardia","Influencer"]},
+    {name:"Louis Vuitton",tr:"Louis Vuitton",es:"Louis Vuitton",roles:["Monogram Designer","Leather Craftsman","VIP Client","Store Greeter","Brand Historian","Counterfeiter"],rolesTr:["Monogram Tasarımcısı","Deri Ustası","VIP Müşteri","Mağaza Karşılayıcı","Marka Tarihçisi","Sahte Satıcı"],rolesEs:["Diseñador de Monograma","Artesano en Cuero","Cliente VIP","Recepcionista","Historiador de Marca","Falsificador"]},
+    {name:"Adidas",tr:"Adidas",es:"Adidas",roles:["Footballer","Sneaker Designer","Three-Stripe Fan","Factory Worker","Collaborator","Store Manager"],rolesTr:["Futbolcu","Sneaker Tasarımcısı","Üç Şerit Hayranı","Fabrika İşçisi","İş Ortağı","Mağaza Müdürü"],rolesEs:["Futbolista","Diseñador de Zapatillas","Fan de las Tres Rayas","Operario","Colaborador","Gerente"]},
+    {name:"Chanel",tr:"Chanel",es:"Chanel",roles:["Head Designer","Runway Model","Perfumer","Seamstress","VIP Client","Brand Historian"],rolesTr:["Baş Tasarımcı","Podyum Modeli","Parfümör","Terzi","VIP Müşteri","Marka Tarihçisi"],rolesEs:["Diseñador Jefe","Modelo de Pasarela","Perfumista","Costurera","Cliente VIP","Historiador"]},
+    {name:"Supreme",tr:"Supreme",es:"Supreme",roles:["Hype Beast","Skater","Line Camper","Drop Designer","Reseller","Collaborator"],rolesTr:["Hype Beast","Kaykayçı","Kuyruk Bekçisi","Drop Tasarımcısı","Tüccar","İş Ortağı"],rolesEs:["Hype Beast","Skater","Acampante en Cola","Diseñador de Drop","Revendedor","Colaborador"]},
+    {name:"Balenciaga",tr:"Balenciaga",es:"Balenciaga",roles:["Creative Director","Runway Model","Fashion Editor","VIP Client","Sneaker Fanatic","Confused Customer"],rolesTr:["Yaratıcı Direktör","Podyum Modeli","Moda Editörü","VIP Müşteri","Sneaker Delisi","Kafası Karışık Müşteri"],rolesEs:["Director Creativo","Modelo","Editor de Moda","Cliente VIP","Fanático de Zapatillas","Cliente Confundido"]},
+    {name:"Prada",tr:"Prada",es:"Prada",roles:["Creative Director","Runway Model","Leather Crafter","VIP Client","Fashion Editor","Store Guard"],rolesTr:["Yaratıcı Direktör","Podyum Modeli","Deri Ustası","VIP Müşteri","Moda Editörü","Mağaza Güvenliği"],rolesEs:["Director Creativo","Modelo","Artesano en Cuero","Cliente VIP","Editor de Moda","Guardia"]},
+    {name:"Off-White",tr:"Off-White",es:"Off-White",roles:["Streetwear Fan","Creative Director","Runway Model","Collaborator","Artist","Reseller"],rolesTr:["Sokak Modası Hayranı","Yaratıcı Direktör","Podyum Modeli","İş Ortağı","Sanatçı","Tüccar"],rolesEs:["Fan de Streetwear","Director Creativo","Modelo","Colaborador","Artista","Revendedor"]},
+    {name:"Versace",tr:"Versace",es:"Versace",roles:["Medusa Fan","Runway Model","VIP Client","Designer","Celebrity Dresser","Seamstress"],rolesTr:["Medusa Hayranı","Podyum Modeli","VIP Müşteri","Tasarımcı","Ünlü Giydiren","Terzi"],rolesEs:["Fan de Medusa","Modelo","Cliente VIP","Diseñador","Vestuarista de Celebridades","Costurera"]},
+    {name:"Dior",tr:"Dior",es:"Dior",roles:["Head Designer","Perfumer","Runway Model","Seamstress","VIP Client","Fashion Journalist"],rolesTr:["Baş Tasarımcı","Parfümör","Podyum Modeli","Terzi","VIP Müşteri","Moda Gazetecisi"],rolesEs:["Diseñador Jefe","Perfumista","Modelo","Costurera","Cliente VIP","Periodista de Moda"]},
+    {name:"Hermès",tr:"Hermès",es:"Hermès",roles:["Birkin Owner","Leather Artisan","VIP Waitlisted Client","Store Manager","Brand Archivist","Silk Scarf Designer"],rolesTr:["Birkin Sahibi","Deri Ustası","Listede Bekleyen VIP","Mağaza Müdürü","Marka Arşivisti","İpek Eşarp Tasarımcısı"],rolesEs:["Dueña de Birkin","Artesano en Cuero","Cliente VIP en Lista","Gerente","Archivista","Diseñador de Pañuelo"]},
+    {name:"Valentino",tr:"Valentino",es:"Valentino",roles:["Red Carpet Designer","Runway Model","VIP Client","Seamstress","Fashion Editor","Brand Ambassador"],rolesTr:["Kırmızı Halı Tasarımcısı","Podyum Modeli","VIP Müşteri","Terzi","Moda Editörü","Marka Elçisi"],rolesEs:["Diseñador de Alfombra Roja","Modelo","Cliente VIP","Costurera","Editor de Moda","Embajador"]},
+    {name:"Saint Laurent",tr:"Saint Laurent",es:"Saint Laurent",roles:["Rock Star Client","Creative Director","Runway Model","Seamstress","VIP Client","Fashion Photographer"],rolesTr:["Rock Star Müşteri","Yaratıcı Direktör","Podyum Modeli","Terzi","VIP Müşteri","Moda Fotoğrafçısı"],rolesEs:["Cliente Rockero","Director Creativo","Modelo","Costurera","Cliente VIP","Fotógrafo de Moda"]},
+    {name:"Bottega Veneta",tr:"Bottega Veneta",es:"Bottega Veneta",roles:["Creative Director","Weave Artisan","VIP Client","Fashion Editor","Runway Model","Store Manager"],rolesTr:["Yaratıcı Direktör","Örgü Ustası","VIP Müşteri","Moda Editörü","Podyum Modeli","Mağaza Müdürü"],rolesEs:["Director Creativo","Artesano de Tejido","Cliente VIP","Editor de Moda","Modelo","Gerente"]},
+    {name:"Ralph Lauren",tr:"Ralph Lauren",es:"Ralph Lauren",roles:["Polo Player","Prep School Kid","American Dream Believer","Store Manager","Brand Ambassador","Fashion Journalist"],rolesTr:["Polo Oyuncusu","Özel Okul Çocuğu","Amerikan Rüyası İnancı","Mağaza Müdürü","Marka Elçisi","Moda Gazetecisi"],rolesEs:["Jugador de Polo","Chico de Colegio Privado","Creyente en el Sueño Americano","Gerente","Embajador","Periodista"]},
+    {name:"Calvin Klein",tr:"Calvin Klein",es:"Calvin Klein",roles:["Underwear Model","Denim Designer","Brand Ambassador","Fashion Photographer","VIP Client","Store Manager"],rolesTr:["İç Çamaşır Modeli","Kot Tasarımcısı","Marka Elçisi","Moda Fotoğrafçısı","VIP Müşteri","Mağaza Müdürü"],rolesEs:["Modelo de Ropa Interior","Diseñador de Denim","Embajador","Fotógrafo de Moda","Cliente VIP","Gerente"]},
+    {name:"Burberry",tr:"Burberry",es:"Burberry",roles:["Trench Coat Wearer","Brit Abroad","Creative Director","Runway Model","VIP Client","Plaid Fan"],rolesTr:["Trençkot Giyen","Yurt Dışındaki İngiliz","Yaratıcı Direktör","Podyum Modeli","VIP Müşteri","Ekose Hayranı"],rolesEs:["Portador de Gabardina","Británico en el Extranjero","Director Creativo","Modelo","Cliente VIP","Fan del Tartán"]},
+    {name:"H&M",tr:"H&M",es:"H&M",roles:["Fast Fashion Shopper","Window Designer","Store Employee","Fashion Conscious Teen","Sustainability Critic","Sale Hunter"],rolesTr:["Hızlı Moda Alışverişçisi","Vitrin Tasarımcısı","Mağaza Çalışanı","Modaya Bilinçli Genç","Sürdürülebilirlik Eleştirmeni","İndirim Avcısı"],rolesEs:["Comprador de Moda Rápida","Escaparatista","Empleado","Adolescente Fashionista","Crítico de Sostenibilidad","Cazador de Rebajas"]},
+    {name:"Zara",tr:"Zara",es:"Zara",roles:["Trend Chaser","Store Manager","Window Dresser","Saturday Shopper","Designer Knock-off Spotter","Return Queen"],rolesTr:["Trend Takipçisi","Mağaza Müdürü","Vitrin Düzenleyici","Cumartesi Alışverişçisi","Kopya Bulan","İade Kraliçesi"],rolesEs:["Cazador de Tendencias","Gerente","Escaparatista","Comprador del Sábado","Detector de Copias","Reina de las Devoluciones"]},
+  ]},
+  cuisines:{emoji:"🌍",label:{en:"WORLD CUISINE",tr:"DÜNYA MUTFAĞI",es:"COCINA MUNDIAL"},plural:{en:"WORLD CUISINES",tr:"DÜNYA MUTFAKLARI",es:"COCINAS DEL MUNDO"},items:[
+    {name:"Sushi",tr:"Sushi",es:"Sushi",roles:["Sushi Chef","Rice Seasoner","Wasabi Applier","Salmon Slicer","Customer","Conveyor Belt Watcher"],rolesTr:["Suşi Şefi","Pirinç Baharatlayan","Wasabi Süren","Somon Dilimleyen","Müşteri","Bant Seyircisi"],rolesEs:["Chef de Sushi","Sazonador de Arroz","Aplicador de Wasabi","Cortador de Salmón","Cliente","Observador del Cinturón"]},
+    {name:"Pizza",tr:"Pizza",es:"Pizza",roles:["Dough Tosser","Sauce Spreader","Cheese Grater","Delivery Driver","Customer","Oven Tender"],rolesTr:["Hamur Fırlatan","Sos Süren","Peynir Renden","Kurye","Müşteri","Fırın Bekçisi"],rolesEs:["Lanzador de Masa","Esparcidor de Salsa","Rallador de Queso","Repartidor","Cliente","Hornero"]},
+    {name:"Tacos",tr:"Tacos",es:"Tacos",roles:["Tortilla Maker","Meat Griller","Salsa Maker","Guacamole Masher","Customer","Lime Squeezer"],rolesTr:["Tortilla Yapan","Et Izgara Yapan","Salsa Yapan","Guacamole Ezen","Müşteri","Limon Sıkan"],rolesEs:["Hacedora de Tortilla","Parrillero","Salsero","Machacador de Guacamole","Cliente","Exprimidor de Limón"]},
+    {name:"Ramen",tr:"Ramen",es:"Ramen",roles:["Broth Boiler","Noodle Maker","Egg Soft-Boiler","Chashu Slicer","Hungry Customer","Bowl Warmer"],rolesTr:["Et Suyu Kaynatan","Erişte Yapan","Yumuşak Yumurta Haşlayan","Chashu Dilimleyen","Aç Müşteri","Kase Isıtan"],rolesEs:["Cocinador de Caldo","Hacedor de Fideos","Cocinador de Huevo Suave","Cortador de Chashu","Cliente Hambriento","Calentador de Tazón"]},
+    {name:"Biryani",tr:"Biryani",es:"Biryani",roles:["Rice Layer","Marinated Meat Arranger","Saffron Pourer","Dum Steamer","Hungry Guest","Raita Maker"],rolesTr:["Pirinç Katmanı","Marine Et Düzenleyici","Safran Döken","Buharla Pişiren","Aç Misafir","Raita Yapan"],rolesEs:["Capas de Arroz","Organizador de Carne Marinada","Vertedor de Azafrán","Cocinador al Vapor","Invitado Hambriento","Hacedor de Raita"]},
+    {name:"Croissant",tr:"Kruvasan",es:"Croissant",roles:["Butter Layer","Dough Folder","Oven Tender","Morning Customer","Jam Spreader","Flaky Lover"],rolesTr:["Tereyağı Katmancı","Hamur Katlayan","Fırın Bekçisi","Sabah Müşterisi","Reçel Süren","Gevrek Sever"],rolesEs:["Capas de Mantequilla","Doblador de Masa","Hornero","Cliente Mañanero","Untador de Mermelada","Amante del Hojaldrado"]},
+    {name:"Burger",tr:"Hamburger",es:"Hamburguesa",roles:["Patty Flipper","Bun Toaster","Lettuce Layer","Sauce Artist","Hungry Customer","Fry Cook"],rolesTr:["Köfte Çeviren","Ekmek Kızartan","Marul Katmancı","Sos Sanatçısı","Aç Müşteri","Kızartma Ustası"],rolesEs:["Volteador de Medallón","Tostador de Pan","Colocador de Lechuga","Artista de Salsas","Cliente Hambriento","Cocinero de Papas"]},
+    {name:"Dim Sum",tr:"Dim Sum",es:"Dim Sum",roles:["Dumpling Folder","Bamboo Steamer","Tea Pourer","Cart Pusher","Hungry Diner","Sauce Dipper"],rolesTr:["Manti Katlayan","Bambu Buharlayıcı","Çay Döken","Araba İten","Aç Yemekçi","Sos Bandıran"],rolesEs:["Doblador de Dumpling","Vaporera de Bambú","Vertedor de Té","Empujador de Carrito","Comensal Hambriento","Mojador en Salsa"]},
+    {name:"Pad Thai",tr:"Pad Thai",es:"Pad Thai",roles:["Wok Master","Noodle Soaker","Peanut Crusher","Lime Wedge Placer","Hungry Customer","Bean Sprout Tosser"],rolesTr:["Wok Ustası","Erişte Islatan","Fıstık Kıran","Limon Dilimleri Koyan","Aç Müşteri","Fasulye Filizi Atan"],rolesEs:["Maestro del Wok","Remojador de Fideos","Machacador de Cacahuete","Colocador de Lima","Cliente Hambriento","Lanzador de Brotes"]},
+    {name:"Kebab",tr:"Kebap",es:"Kebab",roles:["Meat Skewerer","Grill Master","Bread Holder","Onion Slicer","Hungry Customer","Sauce Drizzler"],rolesTr:["Et Şişleyen","Izgara Ustası","Ekmek Tutucu","Soğan Dilimleyen","Aç Müşteri","Sos Damlatan"],rolesEs:["Ensartador de Carne","Parrillero","Sostén del Pan","Cortador de Cebolla","Cliente Hambriento","Rociador de Salsa"]},
+    {name:"Pho",tr:"Pho",es:"Pho",roles:["Broth Simmerer","Noodle Dipper","Basil Picker","Lime Squeezer","Star Anise Toaster","Hungry Customer"],rolesTr:["Et Suyu Kaynatan","Erişte Bandıran","Fesleğen Toplayıcı","Limon Sıkan","Anason Kavuran","Aç Müşteri"],rolesEs:["Cocinador de Caldo","Mojador de Fideos","Recolector de Albahaca","Exprimidor de Limón","Tostador de Anís","Cliente Hambriento"]},
+    {name:"Paella",tr:"Paella",es:"Paella",roles:["Saffron Adder","Seafood Arranger","Rice Toaster","Pan Owner","Hungry Guest","Stirrer"],rolesTr:["Safran Ekleyen","Deniz Ürünleri Düzenleyici","Pirinç Kavuran","Tava Sahibi","Aç Misafir","Karıştıran"],rolesEs:["Añadidor de Azafrán","Organizador de Mariscos","Tostador de Arroz","Dueño de la Paella","Invitado Hambriento","Revolvedor"]},
+    {name:"Falafel",tr:"Falafel",es:"Falafel",roles:["Chickpea Soaker","Herb Mixer","Deep Fryer","Pita Stuffer","Tahini Drizzler","Hungry Customer"],rolesTr:["Nohut Islatan","Baharat Karıştıran","Kızartan","Pita Dolduran","Tahin Damlatan","Aç Müşteri"],rolesEs:["Remojador de Garbanzos","Mezclador de Hierbas","Freidora","Rellenador de Pita","Rociador de Tahini","Cliente Hambriento"]},
+    {name:"Carbonara",tr:"Karbonara",es:"Carbonara",roles:["Pasta Boiler","Guanciale Fryer","Egg Whisker","Pecorino Grater","Cream Denier","Hungry Roman"],rolesTr:["Makarna Haşlayan","Guanciale Kızartan","Yumurta Çırpan","Pecorino Renden","Krem Reddeden","Aç Romalı"],rolesEs:["Cocinador de Pasta","Freidora de Guanciale","Batidor de Huevo","Rallador de Pecorino","Negador de Crema","Romano Hambriento"]},
+    {name:"Kimchi",tr:"Kimçi",es:"Kimchi",roles:["Cabbage Salter","Chili Paste Maker","Fermentation Monitor","Jar Packer","Kimchi Stew Maker","Hungry Diner"],rolesTr:["Lahana Tuzlayan","Biber Ezmesi Yapan","Fermantasyon Bekçisi","Kavanoz Dolduran","Kimçi Güveç Yapan","Aç Yemekçi"],rolesEs:["Salador de Repollo","Hacedor de Pasta de Chile","Monitor de Fermentación","Envasador","Hacedor de Guiso","Comensal Hambriento"]},
+    {name:"Churros",tr:"Çurro",es:"Churros",roles:["Dough Pipe Squeezer","Hot Oil Fryer","Cinnamon Sugar Roller","Chocolate Dipper","Carnival Customer","Powdered Sugar Sprinkler"],rolesTr:["Hamur Tüpü Sıkan","Sıcak Yağda Kızartan","Tarçın Şekeri Yuvarlayan","Çikolata Bandıran","Karnaval Müşterisi","Pudra Şekeri Serpen"],rolesEs:["Extrusor de Masa","Freidora en Aceite","Rolador en Canela","Mojador en Chocolate","Cliente de Feria","Espolvoreador de Azúcar"]},
+    {name:"Ceviche",tr:"Sevişe",es:"Ceviche",roles:["Fish Cuber","Lime Squeezer","Onion Slicer","Chili Seeder","Corn Toaster","Hungry Beachgoer"],rolesTr:["Balık Küpleri Kesici","Limon Sıkan","Soğan Dilimleyen","Biber Tohumu Ayıklayan","Mısır Kavuran","Plajda Aç"],rolesEs:["Cortador de Pescado","Exprimidor de Limón","Cortador de Cebolla","Desemillador de Chile","Tostador de Maíz","Playero Hambriento"]},
+    {name:"Fish and Chips",tr:"Balık ve Patates Kızartması",es:"Fish and Chips",roles:["Batter Mixer","Fryer","Vinegar Shaker","Newspaper Wrapper","Hungry Brit","Salt Sprinkler"],rolesTr:["Hamur Karıştıran","Kızartan","Sirke Sallayan","Gazete Sarıcı","Aç İngiliz","Tuz Serpen"],rolesEs:["Mezclador de Rebozado","Freidora","Sacudidor de Vinagre","Envolvedor de Periódico","Británico Hambriento","Espolvoreador de Sal"]},
+    {name:"Gyros",tr:"Giros",es:"Gyros",roles:["Meat Carver","Pita Warmer","Tzatziki Maker","Tomato Slicer","Onion Chopper","Hungry Customer"],rolesTr:["Et Kesici","Pita Isıtan","Cacık Yapan","Domates Dilimleyen","Soğan Doğrayan","Aç Müşteri"],rolesEs:["Cortador de Carne","Calentador de Pita","Hacedor de Tzatziki","Cortador de Tomate","Picador de Cebolla","Cliente Hambriento"]},
+    {name:"Jollof Rice",tr:"Jollof Pilavı",es:"Arroz Jollof",roles:["Tomato Blender","Rice Washer","Party Cook","Debate Starter","Hungry Guest","Fried Plantain Maker"],rolesTr:["Domates Blenderı","Pirinç Yıkayan","Parti Aşçısı","Tartışma Başlatan","Aç Misafir","Kızarmış Muz Yapan"],rolesEs:["Licuador de Tomate","Lavador de Arroz","Cocinero de Fiesta","Iniciador de Debate","Invitado Hambriento","Hacedor de Plátano Frito"]},
+    {name:"Empanadas",tr:"Empanada",es:"Empanadas",roles:["Dough Circle Cutter","Filling Maker","Crimper","Fryer","Hungry Customer","Sauce Maker"],rolesTr:["Hamur Dairesi Kesici","Dolgu Yapan","Kenar Kıvırıcı","Kızartan","Aç Müşteri","Sos Yapan"],rolesEs:["Cortador de Disco","Rellenador","Repulgador","Freidora","Cliente Hambriento","Salsero"]},
+    {name:"Peking Duck",tr:"Pekin Ördeği",es:"Pato Pekín",roles:["Duck Roaster","Pancake Maker","Hoisin Spreader","Scallion Arranger","VIP Guest","Carver"],rolesTr:["Ördek Kızartan","Krep Yapan","Hoisin Süren","Yeşil Soğan Düzenleyen","VIP Misafir","Kesici"],rolesEs:["Asador de Pato","Hacedor de Crepas","Untador de Hoisin","Organizador de Cebolleta","Invitado VIP","Tallador"]},
+    {name:"Pierogi",tr:"Pierogi",es:"Pierogi",roles:["Potato Masher","Dough Roller","Filling Folder","Boiler","Butter Fryer","Sour Cream Dolloper"],rolesTr:["Patates Ezen","Hamur Açan","Dolgu Katlayan","Haşlayan","Tereyağında Kızartan","Ekşi Krema Damlatan"],rolesEs:["Machacador de Papa","Extendedor de Masa","Doblador de Relleno","Hervidora","Freidora en Mantequilla","Vertedor de Crema Agria"]},
+    {name:"Shakshuka",tr:"Şakşuka",es:"Shakshuka",roles:["Tomato Sauce Simmerer","Egg Cracker","Pepper Chopper","Bread Dipper","Feta Crumbler","Hungry Bruncher"],rolesTr:["Domates Sosu Kaynatan","Yumurta Kıran","Biber Doğrayan","Ekmek Bandıran","Beyaz Peynir Ufalayan","Brunch Meraklısı"],rolesEs:["Cocinador de Salsa de Tomate","Cascador de Huevo","Picador de Pimiento","Mojador de Pan","Desmoronador de Feta","Brunchero Hambriento"]},
+    {name:"Goulash",tr:"Gulaş",es:"Gulash",roles:["Paprika Pourer","Beef Cuber","Onion Softener","Slow Cooker","Dumpling Dropper","Hungry Hungarian"],rolesTr:["Paprika Döken","Dana Et Küpü Kesici","Soğan Yumuşatan","Yavaş Pişiren","Köfte Damlatan","Aç Macar"],rolesEs:["Vertedor de Pimentón","Cortador de Ternera","Ablandador de Cebolla","Cocinador Lento","Soltador de Albóndigas","Húngaro Hambriento"]},
+    {name:"Tom Yum",tr:"Tom Yum",es:"Tom Yum",roles:["Lemongrass Bruiser","Galangal Slicer","Shrimp Peeler","Chili Muddler","Lime Squeezer","Hungry Thai Guest"],rolesTr:["Limon Otu Ezen","Galangal Dilimleyen","Karides Soyan","Biber Ezerek Karıştıran","Lime Sıkan","Aç Tayland Misafiri"],rolesEs:["Machacador de Citronela","Cortador de Galangal","Pelador de Camarón","Mezclador de Chile","Exprimidor de Lima","Invitado Tailandés Hambriento"]},
+    {name:"Borscht",tr:"Borş Çorbası",es:"Borscht",roles:["Beet Boiler","Cabbage Shredder","Sour Cream Dolloper","Dill Sprinkler","Hungry Slav","Bread Dunker"],rolesTr:["Pancar Kaynatan","Lahana Doğrayan","Ekşi Krema Damlatan","Dereotu Serpen","Aç Slav","Ekmek Bandıran"],rolesEs:["Cocinador de Remolacha","Picador de Repollo","Vertedor de Crema Agria","Espolvoreador de Eneldo","Eslavo Hambriento","Mojador de Pan"]},
+    {name:"Schnitzel",tr:"Şnitzel",es:"Schnitzel",roles:["Meat Pounder","Breader","Pan Fryer","Lemon Squeezer","VIP Austrian Diner","Lingonberry Jam Fan"],rolesTr:["Et Döven","Ekmek Kırıntısına Bulayan","Tava Kızartıcı","Limon Sıkan","VIP Avusturyalı","Kırmızı Yaban Mersini Hayranı"],rolesEs:["Golpeador de Carne","Empanador","Freidora en Sartén","Exprimidor de Limón","Austríaco VIP","Fan de la Confitura de Arándano"]},
+    {name:"Crepes",tr:"Krep",es:"Crepas",roles:["Batter Mixer","Pan Flipper","Nutella Spreader","Strawberry Slicer","Hungry Customer","Fold Artist"],rolesTr:["Hamur Karıştıran","Tava Çeviren","Nutella Süren","Çilek Dilimleyen","Aç Müşteri","Katlama Sanatçısı"],rolesEs:["Mezclador de Masa","Volteador de Sartén","Untador de Nutella","Cortador de Fresa","Cliente Hambriento","Artista del Doblez"]},
+    {name:"Gelato",tr:"Dondurma (İtalyan)",es:"Gelato",roles:["Milk Heater","Flavor Inventor","Scoop Artist","Cone Holder","Piazza Stroller","Gelato Critic"],rolesTr:["Süt Isıtan","Lezzet Mucidi","Kepçe Sanatçısı","Koni Tutucu","Meydan Gezgini","Dondurma Eleştirmeni"],rolesEs:["Calentador de Leche","Inventor de Sabores","Artista del Cucharón","Sostén del Cono","Paseante de la Plaza","Crítico de Gelato"]},
+    {name:"Haggis",tr:"Haggis",es:"Haggis",roles:["Sheep Stomach Stuffer","Oatmeal Mixer","Burns Night Host","Bagpiper","Skeptical Tourist","Whisky Pairer"],rolesTr:["Koyun Mide Dolduran","Yulaf Ezmesi Karıştıran","Burns Gecesi Sunucusu","Gayda Çalan","Şüpheli Turist","Viski Eşleştiren"],rolesEs:["Rellenador de Estómago de Oveja","Mezclador de Avena","Anfitrión de la Noche de Burns","Gaitero","Turista Escéptico","Maridador de Whisky"]},
+    {name:"Rendang",tr:"Rendang",es:"Rendang",roles:["Coconut Milk Pourer","Spice Paste Grinder","Slow Cooker","Toasted Coconut Maker","Hungry Indonesian","Lemongrass Bruiser"],rolesTr:["Hindistancevizi Sütü Döken","Baharat Ezmesi Öğüten","Yavaş Pişiren","Hindistancevizi Kavuran","Aç Endonezyalı","Limon Otu Ezen"],rolesEs:["Vertedor de Leche de Coco","Moledor de Pasta de Especias","Cocinador Lento","Tostador de Coco","Indonesio Hambriento","Machacador de Citronela"]},
+    {name:"Waffles",tr:"Waffle",es:"Waffles",roles:["Batter Pourer","Waffle Iron Owner","Maple Syrup Pourer","Fruit Arranger","Whipped Cream Fan","Sunday Morning Chef"],rolesTr:["Hamur Döken","Waffle Demiri Sahibi","Akçaağaç Şurubu Döken","Meyve Düzenleyen","Krem Şanti Hayranı","Pazar Sabahı Aşçısı"],rolesEs:["Vertedor de Masa","Dueño de la Plancha","Vertedor de Jarabe de Arce","Organizador de Frutas","Fan de la Crema","Chef del Domingo"]},
+    {name:"Mole Sauce",tr:"Mole Sos",es:"Mole",roles:["Chili Toaster","Chocolate Grater","Spice Grinder","Sauce Stirrer","Hungry Mexican","Turkey Carver"],rolesTr:["Biber Kavuran","Çikolata Renden","Baharat Öğüten","Sos Karıştıran","Aç Meksikalı","Hindi Kesen"],rolesEs:["Tostador de Chile","Rallador de Chocolate","Moledor de Especias","Revolvedor de Salsa","Mexicano Hambriento","Tallador de Pavo"]},
+    {name:"Injera",tr:"Injera",es:"Injera",roles:["Teff Fermenter","Batter Pourer","Wat Maker","Communal Eater","Hand Washer","Berbere Spice Master"],rolesTr:["Teff Fermente Eden","Hamur Döken","Wat Yapan","Ortak Yemekçi","El Yıkayan","Berbere Baharat Ustası"],rolesEs:["Fermentador de Teff","Vertedor de Masa","Hacedor de Wat","Comensal Comunal","Lavador de Manos","Maestro de Berbere"]},
+    {name:"Poutine",tr:"Putin",es:"Poutine",roles:["Fry Maker","Cheese Curd Dropper","Gravy Pourer","Hungry Canadian","Late Night Diner","Calorie Counter"],rolesTr:["Patates Kızartıcı","Peynir Peyniri Damlatan","Sos Döken","Aç Kanadalı","Geç Gece Yemekçisi","Kalori Sayacı"],rolesEs:["Freidora de Papas","Soltador de Queso Cuajado","Vertedor de Gravy","Canadiense Hambriento","Comensal Nocturno","Contador de Calorías"]},
+    {name:"Banh Mi",tr:"Banh Mi",es:"Bánh Mì",roles:["Baguette Slicer","Pâté Spreader","Pickled Carrot Maker","Cilantro Hater","Jalapeño Slicer","Hungry Vietnamese Customer"],rolesTr:["Baget Kesici","Pate Süren","Turşu Havuç Yapan","Kişniş Nefret Eden","Jalapeño Dilimleyen","Aç Vietnamlı Müşteri"],rolesEs:["Cortador de Baguette","Untador de Paté","Hacedor de Zanahoria en Escabeche","Odiador de Cilantro","Cortador de Jalapeño","Cliente Vietnamita Hambriento"]},
+    {name:"Tzatziki",tr:"Cacık",es:"Tzatziki",roles:["Cucumber Grater","Yogurt Drainer","Garlic Crusher","Dill Chopper","Pita Dipper","Greek Meze Fan"],rolesTr:["Salatalık Renden","Yoğurt Süzen","Sarımsak Ezen","Dereotu Doğrayan","Pita Bandıran","Yunan Meze Hayranı"],rolesEs:["Rallador de Pepino","Colador de Yogur","Machacador de Ajo","Picador de Eneldo","Mojador de Pita","Fan del Meze Griego"]},
+    {name:"Nasi Goreng",tr:"Nasi Goreng",es:"Nasi Goreng",roles:["Wok Smoker","Kecap Manis Pourer","Fried Egg Placer","Shrimp Paste Adder","Prawn Cracker Cruncher","Hungry Indonesian"],rolesTr:["Wok Tüttüren","Kecap Manis Döken","Yumurta Koyucu","Karides Ezmesi Ekleyen","Karides Cipsi Çıtırdatan","Aç Endonezyalı"],rolesEs:["Ahumador de Wok","Vertedor de Kecap Manis","Colocador de Huevo Frito","Añadidor de Pasta de Camarón","Crujidor de Crackers","Indonesio Hambriento"]},
+    {name:"Lobster Bisque",tr:"Istakoz Çorbası",es:"Bisque de Langosta",roles:["Shell Cracker","Cream Pourer","Cognac Flambéer","VIP Diner","Chef","Bread Bowl Fan"],rolesTr:["Kabuk Kıran","Krema Döken","Konyak Yazan","VIP Yemekçi","Şef","Ekmek Kasesi Hayranı"],rolesEs:["Rompedor de Caparazón","Vertedor de Crema","Flambeador de Coñac","Comensal VIP","Chef","Fan del Bol de Pan"]},
+    {name:"Arroz con Leche",tr:"Sütlaç",es:"Arroz con Leche",roles:["Rice Soaker","Milk Pourer","Cinnamon Stick Stirrer","Sugar Taster","Grandmother","Sweet Tooth Kid"],rolesTr:["Pirinç Islatan","Süt Döken","Tarçın Sopası Karıştıran","Şeker Tadıcı","Büyükanne","Tatlı Düşkünü Çocuk"],rolesEs:["Remojador de Arroz","Vertedor de Leche","Revolvedor de Canela","Probador de Azúcar","Abuela","Niño Goloso"]},
+    {name:"Osso Buco",tr:"Osso Buco",es:"Osso Buco",roles:["Veal Braiser","Gremolata Maker","Saffron Risotto Cook","Wine Pourer","VIP Diner","Sauce Taster"],rolesTr:["Dana İncik Pişiren","Gremolata Yapan","Safran Risotto Aşçısı","Şarap Döken","VIP Yemekçi","Sos Tadıcı"],rolesEs:["Estofador de Jarrete","Hacedor de Gremolata","Cocinero de Risotto con Azafrán","Vertedor de Vino","Comensal VIP","Probador de Salsa"]},
+    {name:"Moussaka",tr:"Musakka",es:"Moussaka",roles:["Eggplant Layer","Béchamel Maker","Minced Meat Spice Mixer","Oven Tender","VIP Diner","Cinnamon Skeptic"],rolesTr:["Patlıcan Katmancı","Beşamel Yapan","Kıyma Baharat Karıştıran","Fırın Bekçisi","VIP Yemekçi","Tarçın Şüphecisi"],rolesEs:["Capas de Berenjena","Hacedor de Bechamel","Mezclador de Especias","Hornero","Comensal VIP","Escéptico de la Canela"]},
+    {name:"Perogies",tr:"Pierogi",es:"Pierogi Ucraniano",roles:["Potato Masher","Dough Roller","Pincher","Butter Fryer","Sour Cream Dolloper","Hungry Ukrainian"],rolesTr:["Patates Ezen","Hamur Açan","Kıstırıcı","Tereyağında Kızartan","Ekşi Krema Damlatan","Aç Ukraynalı"],rolesEs:["Machacador de Papa","Extendedor de Masa","Pellizco de Masa","Freidora en Mantequilla","Vertedor de Crema","Ucraniano Hambriento"]},
+  ]},
+  tvshows:{emoji:"📺",label:{en:"TV SHOW",tr:"DİZİ",es:"SERIE"},plural:{en:"TV SHOWS",tr:"DİZİLER",es:"SERIES"},items:[
+    {name:"Breaking Bad",tr:"Breaking Bad",es:"Breaking Bad",roles:["Walter White","Jesse Pinkman","Hank","Saul Goodman","Mike","Drug Buyer"],rolesTr:["Walter White","Jesse Pinkman","Hank","Saul Goodman","Mike","Uyuşturucu Alıcısı"],rolesEs:["Walter White","Jesse Pinkman","Hank","Saul Goodman","Mike","Comprador de Droga"]},
+    {name:"Game of Thrones",tr:"Game of Thrones",es:"Juego de Tronos",roles:["Daenerys","Jon Snow","Cersei","Tyrion","The Night King","Maester"],rolesTr:["Daenerys","Jon Snow","Cersei","Tyrion","Gece Kralı","Maester"],rolesEs:["Daenerys","Jon Snow","Cersei","Tyrion","El Rey de la Noche","Maestre"]},
+    {name:"Stranger Things",tr:"Stranger Things",es:"Stranger Things",roles:["Eleven","Dustin","Chief Hopper","Demogorgon","Joyce","Mike"],rolesTr:["Eleven","Dustin","Şef Hopper","Demogorgon","Joyce","Mike"],rolesEs:["Once","Dustin","Jefe Hopper","Demogorgon","Joyce","Mike"]},
+    {name:"The Office",tr:"The Office",es:"The Office",roles:["Michael Scott","Dwight","Jim","Pam","Ryan","Creed"],rolesTr:["Michael Scott","Dwight","Jim","Pam","Ryan","Creed"],rolesEs:["Michael Scott","Dwight","Jim","Pam","Ryan","Creed"]},
+    {name:"Friends",tr:"Friends",es:"Friends",roles:["Ross","Rachel","Chandler","Monica","Joey","Gunther"],rolesTr:["Ross","Rachel","Chandler","Monica","Joey","Gunther"],rolesEs:["Ross","Rachel","Chandler","Monica","Joey","Gunther"]},
+    {name:"Black Mirror",tr:"Black Mirror",es:"Black Mirror",roles:["Tech Dystopian","Social Media Addict","Government Agent","AI","Innocent Victim","Whistleblower"],rolesTr:["Teknoloji Distopyası","Sosyal Medya Bağımlısı","Hükümet Ajanı","YZ","Masum Kurban","İhbarcı"],rolesEs:["Distópico Tecnológico","Adicto a Redes Sociales","Agente Gubernamental","IA","Víctima Inocente","Denunciante"]},
+    {name:"The Crown",tr:"The Crown",es:"The Crown",roles:["The Queen","Prince Philip","Prime Minister","Palace Advisor","Journalist","Royal Guard"],rolesTr:["Kraliçe","Prens Philip","Başbakan","Saray Danışmanı","Gazeteci","Kraliyet Muhafızı"],rolesEs:["La Reina","Príncipe Felipe","Primer Ministro","Asesor del Palacio","Periodista","Guardia Real"]},
+    {name:"Squid Game",tr:"Squid Game",es:"El Juego del Calamar",roles:["Player 456","The Host","Guard","VIP Spectator","Player 067","Banker"],rolesTr:["Oyuncu 456","Ev Sahibi","Muhafız","VIP Seyirci","Oyuncu 067","Bankacı"],rolesEs:["Jugador 456","El Anfitrión","Guardia","Espectador VIP","Jugador 067","Banquero"]},
+    {name:"Wednesday",tr:"Wednesday",es:"Merlina",roles:["Wednesday Addams","Enid","Xavier","Tyler","Principal Weems","Thing"],rolesTr:["Wednesday Addams","Enid","Xavier","Tyler","Müdür Weems","El"],rolesEs:["Merlina Addams","Enid","Xavier","Tyler","Directora Weems","La Cosa"]},
+    {name:"Euphoria",tr:"Euphoria",es:"Euphoria",roles:["Rue","Jules","Nate","Cassie","Maddy","Fezco"],rolesTr:["Rue","Jules","Nate","Cassie","Maddy","Fezco"],rolesEs:["Rue","Jules","Nate","Cassie","Maddy","Fezco"]},
+    {name:"Succession",tr:"Succession",es:"Succession",roles:["Logan Roy","Kendall","Shiv","Roman","Tom","Gerri"],rolesTr:["Logan Roy","Kendall","Shiv","Roman","Tom","Gerri"],rolesEs:["Logan Roy","Kendall","Shiv","Roman","Tom","Gerri"]},
+    {name:"Emily in Paris",tr:"Emily in Paris",es:"Emily en París",roles:["Emily","Gabriel","Sylvie","Mindy","Camille","Luc"],rolesTr:["Emily","Gabriel","Sylvie","Mindy","Camille","Luc"],rolesEs:["Emily","Gabriel","Sylvie","Mindy","Camille","Luc"]},
+    {name:"Sex Education",tr:"Sex Education",es:"Sex Education",roles:["Otis","Maeve","Eric","Jean","Adam","Headteacher Groff"],rolesTr:["Otis","Maeve","Eric","Jean","Adam","Müdür Groff"],rolesEs:["Otis","Maeve","Eric","Jean","Adam","Director Groff"]},
+    {name:"Ozark",tr:"Ozark",es:"Ozark",roles:["Marty Byrde","Wendy Byrde","Ruth Langmore","Cartel Boss","FBI Agent","Money Launderer"],rolesTr:["Marty Byrde","Wendy Byrde","Ruth Langmore","Kartel Patronu","FBI Ajanı","Para Aklaycı"],rolesEs:["Marty Byrde","Wendy Byrde","Ruth Langmore","Jefe del Cártel","Agente del FBI","Lavador de Dinero"]},
+    {name:"The Bear",tr:"The Bear",es:"The Bear",roles:["Carmy","Sydney","Richie","Marcus","Sugar","Food Critic"],rolesTr:["Carmy","Sydney","Richie","Marcus","Sugar","Yemek Eleştirmeni"],rolesEs:["Carmy","Sydney","Richie","Marcus","Sugar","Crítico Gastronómico"]},
+    {name:"White Lotus",tr:"White Lotus",es:"The White Lotus",roles:["Wealthy Guest","Overworked Staff","Resort Manager","Scheming Tourist","Lonely Spouse","Bartender"],rolesTr:["Zengin Misafir","Aşırı Çalışan Personel","Resort Müdürü","Düzenci Turist","Yalnız Eş","Barmen"],rolesEs:["Huésped Rico","Personal Agotado","Gerente del Resort","Turista Intrigante","Cónyuge Solitario","Barman"]},
+  ]},
+  celebrities:{emoji:"⭐",label:{en:"CELEBRITY",tr:"ÜNLÜ",es:"CELEBRIDAD"},plural:{en:"CELEBRITIES",tr:"ÜNLÜLER",es:"CELEBRIDADES"},items:[
+    {name:"Elon Musk",tr:"Elon Musk",es:"Elon Musk",roles:["Fanboy","Ex-Employee","Twitter Troll","Tesla Owner","SpaceX Fan","Journalist"],rolesTr:["Hayran","Eski Çalışan","Twitter Trolü","Tesla Sahibi","SpaceX Hayranı","Gazeteci"],rolesEs:["Fanático","Ex-Empleado","Trol de Twitter","Dueño de Tesla","Fan de SpaceX","Periodista"]},
+    {name:"Kim Kardashian",tr:"Kim Kardashian",es:"Kim Kardashian",roles:["Superfan","Makeup Artist","Lawyer","Paparazzi","Fashion Designer","Reality TV Producer"],rolesTr:["Süper Hayran","Makyaj Sanatçısı","Avukat","Paparazzi","Moda Tasarımcısı","Reality TV Yapımcısı"],rolesEs:["Superfan","Maquillista","Abogada","Paparazzi","Diseñadora de Moda","Productor de Reality"]},
+    {name:"Cristiano Ronaldo",tr:"Cristiano Ronaldo",es:"Cristiano Ronaldo",roles:["Superfan","Teammate","Rival","Sports Agent","Journalist","Kit Designer"],rolesTr:["Süper Hayran","Takım Arkadaşı","Rakip","Spor Menajer","Gazeteci","Forma Tasarımcısı"],rolesEs:["Superfan","Compañero de Equipo","Rival","Agente Deportivo","Periodista","Diseñador de Equipación"]},
+    {name:"Lionel Messi",tr:"Lionel Messi",es:"Lionel Messi",roles:["Superfan","Teammate","Rival","Sports Agent","Journalist","Child Crying"],rolesTr:["Süper Hayran","Takım Arkadaşı","Rakip","Spor Menajer","Gazeteci","Ağlayan Çocuk"],rolesEs:["Superfan","Compañero","Rival","Agente","Periodista","Niño Llorando"]},
+    {name:"Beyoncé",tr:"Beyoncé",es:"Beyoncé",roles:["BeyHive Member","Backup Dancer","Music Producer","Stylist","Journalist","Jay-Z"],rolesTr:["BeyHive Üyesi","Yedek Dansçı","Müzik Yapımcısı","Stilist","Gazeteci","Jay-Z"],rolesEs:["Miembro de BeyHive","Bailarín de Respaldo","Productor Musical","Estilista","Periodista","Jay-Z"]},
+    {name:"Zendaya",tr:"Zendaya",es:"Zendaya",roles:["Superfan","Fashion Critic","Co-Star","Stylist","Journalist","Award Presenter"],rolesTr:["Süper Hayran","Moda Eleştirmeni","Ortak Oyuncu","Stilist","Gazeteci","Ödül Sunucusu"],rolesEs:["Superfan","Crítico de Moda","Coprotagonista","Estilista","Periodista","Presentador de Premios"]},
+    {name:"Ryan Reynolds",tr:"Ryan Reynolds",es:"Ryan Reynolds",roles:["Deadpool Fan","Aviation Gin Customer","Twitter Follower","Co-Star","Wife (Blake)","Marketing Fan"],rolesTr:["Deadpool Hayranı","Aviation Cin Müşterisi","Twitter Takipçisi","Ortak Oyuncu","Eşi (Blake)","Pazarlama Hayranı"],rolesEs:["Fan de Deadpool","Cliente de Aviation Gin","Seguidor de Twitter","Coprotagonista","Esposa (Blake)","Fan del Marketing"]},
+    {name:"Dwayne Johnson",tr:"Dwayne Johnson",es:"Dwayne Johnson",roles:["Gym Bro","Co-Star","Producer","Sneaker Fan","Journalist","Kevin Hart"],rolesTr:["Spor Salonu Arkadaşı","Ortak Oyuncu","Yapımcı","Sneaker Hayranı","Gazeteci","Kevin Hart"],rolesEs:["Compañero de Gym","Coprotagonista","Productor","Fan de Sneakers","Periodista","Kevin Hart"]},
+    {name:"Kylie Jenner",tr:"Kylie Jenner",es:"Kylie Jenner",roles:["Kylie Cosmetics Customer","Paparazzi","Business Partner","Superfan","Fashion Editor","Sister"],rolesTr:["Kylie Cosmetics Müşterisi","Paparazzi","İş Ortağı","Süper Hayran","Moda Editörü","Kız Kardeş"],rolesEs:["Cliente de Kylie Cosmetics","Paparazzi","Socio","Superfan","Editor de Moda","Hermana"]},
+    {name:"LeBron James",tr:"LeBron James",es:"LeBron James",roles:["Superfan","Teammate","Rival","Sports Agent","Journalist","Sneaker Designer"],rolesTr:["Süper Hayran","Takım Arkadaşı","Rakip","Spor Menajer","Gazeteci","Sneaker Tasarımcısı"],rolesEs:["Superfan","Compañero","Rival","Agente","Periodista","Diseñador de Zapatillas"]},
+    {name:"Rihanna",tr:"Rihanna",es:"Rihanna",roles:["Navy Fan","Fenty Beauty Customer","Fashion Buyer","Backup Dancer","Journalist","A$AP Rocky"],rolesTr:["Navy Hayranı","Fenty Beauty Müşterisi","Moda Alıcısı","Yedek Dansçı","Gazeteci","A$AP Rocky"],rolesEs:["Fan de Navy","Cliente de Fenty Beauty","Comprador de Moda","Bailarín de Respaldo","Periodista","A$AP Rocky"]},
+    {name:"Harry Styles",tr:"Harry Styles",es:"Harry Styles",roles:["Directioner","Fashion Fan","Backup Dancer","Tour Manager","Journalist","Olivia Wilde"],rolesTr:["Directioner","Moda Hayranı","Yedek Dansçı","Tur Menajer","Gazeteci","Olivia Wilde"],rolesEs:["Directioner","Fan de Moda","Bailarín de Respaldo","Mánager de Gira","Periodista","Olivia Wilde"]},
+    {name:"Selena Gomez",tr:"Selena Gomez",es:"Selena Gomez",roles:["Selenator","Rare Beauty Customer","TV Co-Star","Mental Health Advocate","Journalist","Hailey Bieber"],rolesTr:["Selenator","Rare Beauty Müşterisi","TV Ortak Oyuncusu","Ruh Sağlığı Savunucusu","Gazeteci","Hailey Bieber"],rolesEs:["Selenator","Cliente de Rare Beauty","Coprotagonista","Defensora de Salud Mental","Periodista","Hailey Bieber"]},
+    {name:"MrBeast",tr:"MrBeast",es:"MrBeast",roles:["Subscriber","Challenge Participant","Sponsor","Camera Operator","Feastables Customer","Friend Getting $10,000"],rolesTr:["Abone","Meydan Okuma Katılımcısı","Sponsor","Kamera Operatörü","Feastables Müşterisi","10.000$ Alan Arkadaş"],rolesEs:["Suscriptor","Participante de Desafío","Patrocinador","Operador de Cámara","Cliente de Feastables","Amigo que Recibe $10,000"]},
+    {name:"Khaby Lame",tr:"Khaby Lame",es:"Khaby Lame",roles:["TikTok Fan","Reaction Subject","Brand Partner","Follower","Confused Person","Interviewer"],rolesTr:["TikTok Hayranı","Tepki Konusu","Marka Ortağı","Takipçi","Kafası Karışık Kişi","Röportajcı"],rolesEs:["Fan de TikTok","Sujeto de Reacción","Socio de Marca","Seguidor","Persona Confundida","Entrevistador"]},
+    {name:"Margot Robbie",tr:"Margot Robbie",es:"Margot Robbie",roles:["Barbie Fan","Film Co-Star","Director","Journalist","Fashion Designer","Award Presenter"],rolesTr:["Barbie Hayranı","Film Ortak Oyuncusu","Yönetmen","Gazeteci","Moda Tasarımcısı","Ödül Sunucusu"],rolesEs:["Fan de Barbie","Coprotagonista","Director","Periodista","Diseñador de Moda","Presentador de Premios"]},
+    {name:"Tom Holland",tr:"Tom Holland",es:"Tom Holland",roles:["Spider-Man Fan","Zendaya","Film Co-Star","Stunt Double","Journalist","Spoiler Reporter"],rolesTr:["Spider-Man Hayranı","Zendaya","Film Ortak Oyuncusu","Dublör","Gazeteci","Spoiler Muhabiri"],rolesEs:["Fan de Spider-Man","Zendaya","Coprotagonista","Doble de Acción","Periodista","Reportero de Spoilers"]},
+    {name:"Billie Eilish",tr:"Billie Eilish",es:"Billie Eilish",roles:["Superfan","Sound Engineer","Fashion Designer","Award Presenter","Journalist","Brother Finneas"],rolesTr:["Süper Hayran","Ses Mühendisi","Moda Tasarımcısı","Ödül Sunucusu","Gazeteci","Kardeş Finneas"],rolesEs:["Superfan","Ingeniero de Sonido","Diseñador de Moda","Presentador de Premios","Periodista","Hermano Finneas"]},
+    {name:"Andrew Tate",tr:"Andrew Tate",es:"Andrew Tate",roles:["Fanboy","Hater","Journalist","Romanian Police","Social Media Manager","Debate Opponent"],rolesTr:["Fanboy","Nefret Eden","Gazeteci","Rumen Polisi","Sosyal Medya Yöneticisi","Tartışma Rakibi"],rolesEs:["Fanático","Hater","Periodista","Policía Rumano","Gestor de Redes","Oponente en Debate"]},
+    {name:"Timothée Chalamet",tr:"Timothée Chalamet",es:"Timothée Chalamet",roles:["Film Buff","Co-Star","Fashion Icon Fan","Award Presenter","Journalist","Zendaya"],rolesTr:["Film Meraklısı","Ortak Oyuncu","Moda İkonu Hayranı","Ödül Sunucusu","Gazeteci","Zendaya"],rolesEs:["Cinéfilo","Coprotagonista","Fan del Ícono de Moda","Presentador de Premios","Periodista","Zendaya"]},
+  ]},
+  sports:{emoji:"⚽",label:{en:"SPORT",tr:"SPOR",es:"DEPORTE"},plural:{en:"SPORTS",tr:"SPORLAR",es:"DEPORTES"},items:[
+    {name:"Football Match",tr:"Futbol Maçı",es:"Partido de Fútbol",roles:["Striker","Goalkeeper","Defender","Referee","Coach","Fan"],rolesTr:["Forvet","Kaleci","Defans","Hakem","Teknik Direktör","Taraftar"],rolesEs:["Delantero","Portero","Defensa","Árbitro","Entrenador","Aficionado"]},
+    {name:"Basketball Game",tr:"Basketbol Maçı",es:"Partido de Baloncesto",roles:["Point Guard","Center","Coach","Referee","Cheerleader","Scout"],rolesTr:["Oyun Kurucu","Pivot","Antrenör","Hakem","Amigo Kız","Gözetçi"],rolesEs:["Base","Pívot","Entrenador","Árbitro","Animadora","Ojeador"]},
+    {name:"Tennis Tournament",tr:"Tenis Turnuvası",es:"Torneo de Tenis",roles:["Seeded Player","Qualifier","Umpire","Ball Boy","Coach","Commentator"],rolesTr:["Seri Oyuncu","Eleme Oyuncusu","Hakem","Top Toplayıcı","Antrenör","Yorumcu"],rolesEs:["Cabeza de Serie","Clasificado","Árbitro de Silla","Recogepelotas","Entrenador","Comentarista"]},
+    {name:"Boxing Ring",tr:"Boks Ringi",es:"Ring de Boxeo",roles:["Champion","Challenger","Trainer","Referee","Ring Girl","Promoter"],rolesTr:["Şampiyon","Meydan Okuyan","Antrenör","Hakem","Ring Kızı","Promotör"],rolesEs:["Campeón","Retador","Entrenador","Árbitro","Ring Girl","Promotor"]},
+    {name:"Olympics",tr:"Olimpiyatlar",es:"Juegos Olímpicos",roles:["Gold Medalist","Coach","Commentator","Official","Volunteer","Journalist"],rolesTr:["Altın Madalyalı","Antrenör","Yorumcu","Yetkili","Gönüllü","Gazeteci"],rolesEs:["Medallista de Oro","Entrenador","Comentarista","Oficial","Voluntario","Periodista"]},
+    {name:"Formula 1 Race",tr:"Formula 1 Yarışı",es:"Carrera de Fórmula 1",roles:["Driver","Pit Crew","Team Principal","Mechanic","Steward","Commentator"],rolesTr:["Sürücü","Pit Ekibi","Takım Patronu","Mekanik","Gözetmen","Yorumcu"],rolesEs:["Piloto","Equipo de Boxes","Director de Equipo","Mecánico","Comisario","Comentarista"]},
+    {name:"Golf Course",tr:"Golf Sahası",es:"Campo de Golf",roles:["Pro Golfer","Caddie","Groundskeeper","Marshal","Spectator","Referee"],rolesTr:["Profesyonel Golfçü","Kaddi","Saha Bekçisi","Görevli","Seyirci","Hakem"],rolesEs:["Golfista Pro","Caddie","Cuidador del Campo","Mariscal","Espectador","Árbitro"]},
+    {name:"Swimming Pool",tr:"Yüzme Havuzu",es:"Piscina Olímpica",roles:["Swimmer","Lifeguard","Coach","Timekeeper","Commentator","Judge"],rolesTr:["Yüzücü","Cankurtaran","Antrenör","Kronometre","Yorumcu","Hakem"],rolesEs:["Nadador","Socorrista","Entrenador","Cronometrador","Comentarista","Juez"]},
+    {name:"Martial Arts Dojo",tr:"Dövüş Sanatları Dojo",es:"Dojo de Artes Marciales",roles:["Sensei","Black Belt","White Belt","Sparring Partner","Judge","Spectator"],rolesTr:["Sensei","Siyah Kuşak","Beyaz Kuşak","Antrenman Partneri","Hakem","Seyirci"],rolesEs:["Sensei","Cinturón Negro","Cinturón Blanco","Sparring","Juez","Espectador"]},
+    {name:"Rugby Field",tr:"Rugby Sahası",es:"Campo de Rugby",roles:["Prop","Fly-half","Winger","Referee","Coach","Physio"],rolesTr:["Prop","Yarı Açık","Kanat","Hakem","Antrenör","Fizyoterapist"],rolesEs:["Pilar","Apertura","Ala","Árbitro","Entrenador","Fisioterapeuta"]},
+  ]},
+  countries:{emoji:"🌍",label:{en:"COUNTRY",tr:"ÜLKE",es:"PAÍS"},plural:{en:"COUNTRIES",tr:"ÜLKELER",es:"PAÍSES"},items:[
+    {name:"Japan",tr:"Japonya",es:"Japón",roles:["Samurai","Geisha","Sumo Wrestler","Sushi Chef","Tech CEO","Tourist"],rolesTr:["Samuray","Geisha","Sumo Güreşçisi","Suşi Şefi","Teknoloji CEO'su","Turist"],rolesEs:["Samurai","Geisha","Luchador de Sumo","Chef de Sushi","CEO Tecnológico","Turista"]},
+    {name:"Brazil",tr:"Brezilya",es:"Brasil",roles:["Footballer","Carnival Dancer","Fisherman","Rancher","Politician","Backpacker"],rolesTr:["Futbolcu","Karnaval Dansçısı","Balıkçı","Çiftçi","Politikacı","Sırt Çantalı Gezgin"],rolesEs:["Futbolista","Bailarín de Carnaval","Pescador","Ganadero","Político","Mochilero"]},
+    {name:"Turkey",tr:"Türkiye",es:"Turquía",roles:["Bazaar Merchant","Tea Server","Tour Guide","Fisherman","Chef","Tourist"],rolesTr:["Çarşı Esnafı","Çay Servisi Yapan","Tur Rehberi","Balıkçı","Şef","Turist"],rolesEs:["Comerciante del Bazar","Servidor de Té","Guía Turístico","Pescador","Chef","Turista"]},
+    {name:"USA",tr:"ABD",es:"EE.UU.",roles:["President","Hollywood Star","Wall Street Broker","Cowboy","FBI Agent","Tourist"],rolesTr:["Cumhurbaşkanı","Hollywood Yıldızı","Wall Street Brokeri","Kovboy","FBI Ajanı","Turist"],rolesEs:["Presidente","Estrella de Hollywood","Corredor de Wall Street","Vaquero","Agente del FBI","Turista"]},
+    {name:"France",tr:"Fransa",es:"Francia",roles:["Chef","Fashion Designer","Artist","Sommelier","Philosopher","Mime"],rolesTr:["Şef","Moda Tasarımcısı","Sanatçı","Sommelier","Filozof","Pandomimci"],rolesEs:["Chef","Diseñador de Moda","Artista","Sumiller","Filósofo","Mimo"]},
+    {name:"Russia",tr:"Rusya",es:"Rusia",roles:["Oligarch","Soldier","Spy","Chess Master","Cosmonaut","Ballet Dancer"],rolesTr:["Oligark","Asker","Casus","Satranç Ustası","Kozmonot","Bale Dansçısı"],rolesEs:["Oligarca","Soldado","Espía","Maestro de Ajedrez","Cosmonauta","Bailarín de Ballet"]},
+    {name:"Italy",tr:"İtalya",es:"Italia",roles:["Chef","Mafia Boss","Fashion Model","Gondolier","Art Restorer","Tourist"],rolesTr:["Şef","Mafya Patronu","Moda Modeli","Gondolcu","Sanat Restoratörü","Turist"],rolesEs:["Chef","Jefe de la Mafia","Modelo de Moda","Gondolero","Restaurador de Arte","Turista"]},
+    {name:"India",tr:"Hindistan",es:"India",roles:["Bollywood Actor","Cricket Player","Software Engineer","Yoga Teacher","Merchant","Maharaja"],rolesTr:["Bollywood Oyuncusu","Kriket Oyuncusu","Yazılım Mühendisi","Yoga Öğretmeni","Tüccar","Maharaja"],rolesEs:["Actor de Bollywood","Jugador de Críquet","Ingeniero de Software","Instructor de Yoga","Comerciante","Maharajá"]},
+    {name:"Mexico",tr:"Meksika",es:"México",roles:["Chef","Mariachi","Farmer","Lucha Libre","Businessman","Tour Guide"],rolesTr:["Şef","Mariachi","Çiftçi","Lucha Libre","İş İnsanı","Tur Rehberi"],rolesEs:["Chef","Mariachi","Campesino","Luchador","Empresario","Guía Turístico"]},
+    {name:"Egypt",tr:"Mısır",es:"Egipto",roles:["Archaeologist","Pharaoh","Tour Guide","Camel Rider","Merchant","Historian"],rolesTr:["Arkeolog","Firavun","Tur Rehberi","Deve Binicisi","Tüccar","Tarihçi"],rolesEs:["Arqueólogo","Faraón","Guía Turístico","Jinete de Camello","Comerciante","Historiador"]},
+    {name:"UK",tr:"İngiltere",es:"Reino Unido",roles:["Spy","Royal Guard","PM","Footballer","Pub Owner","Comedian"],rolesTr:["Casus","Kraliyet Muhafızı","Başbakan","Futbolcu","Pub Sahibi","Komedyen"],rolesEs:["Espía","Guardia Real","Primer Ministro","Futbolista","Dueño de Pub","Comediante"]},
+    {name:"Saudi Arabia",tr:"Suudi Arabistan",es:"Arabia Saudita",roles:["Sheikh","Oil Baron","Pilgrim","Palace Guard","Desert Guide","Diplomat"],rolesTr:["Şeyh","Petrol Baronu","Hacı","Saray Muhafızı","Çöl Rehberi","Diplomat"],rolesEs:["Jeque","Barón del Petróleo","Peregrino","Guardia del Palacio","Guía del Desierto","Diplomático"]},
+  ]},
+  history:{emoji:"🏛️",label:{en:"HISTORICAL SETTING",tr:"TARİHİ ORTAM",es:"ESCENARIO HISTÓRICO"},plural:{en:"HISTORICAL SETTINGS",tr:"TARİHİ ORTAMLAR",es:"ESCENARIOS HISTÓRICOS"},items:[
+    {name:"Roman Colosseum",tr:"Roma Kolezyumu",es:"Coliseo Romano",roles:["Emperor","Gladiator","Senator","Slave","Vestal Virgin","Merchant"],rolesTr:["İmparator","Gladyatör","Senatör","Köle","Vestal Rahibesi","Tüccar"],rolesEs:["Emperador","Gladiador","Senador","Esclavo","Virgen Vestal","Comerciante"]},
+    {name:"Medieval Castle",tr:"Ortaçağ Kalesi",es:"Castillo Medieval",roles:["King","Knight","Jester","Blacksmith","Dungeon Guard","Spy"],rolesTr:["Kral","Şövalye","Soytarı","Demirci","Zindan Muhafızı","Casus"],rolesEs:["Rey","Caballero","Bufón","Herrero","Guardia de Mazmorras","Espía"]},
+    {name:"Wild West Town",tr:"Vahşi Batı Kasabası",es:"Pueblo del Salvaje Oeste",roles:["Sheriff","Outlaw","Saloon Owner","Gambler","Deputy","Bounty Hunter"],rolesTr:["Şerif","Haydut","Saloon Sahibi","Kumarbaz","Yardımcı Şerif","Ödül Avcısı"],rolesEs:["Sheriff","Forajido","Dueño del Saloon","Jugador","Ayudante del Sheriff","Cazarrecompensas"]},
+    {name:"Ancient Greece",tr:"Antik Yunanistan",es:"Grecia Antigua",roles:["Philosopher","Olympian","Oracle","General","Merchant","Slave"],rolesTr:["Filozof","Olimpiyatçı","Kahin","General","Tüccar","Köle"],rolesEs:["Filósofo","Olímpico","Oráculo","General","Comerciante","Esclavo"]},
+    {name:"WWII Bunker",tr:"İkinci Dünya Savaşı Sığınağı",es:"Búnker de la 2ª Guerra Mundial",roles:["General","Codebreaker","Soldier","Nurse","Resistance Fighter","Spy"],rolesTr:["General","Kod Kırıcı","Asker","Hemşire","Direniş Savaşçısı","Casus"],rolesEs:["General","Descifrador de Códigos","Soldado","Enfermera","Combatiente de Resistencia","Espía"]},
+    {name:"Titanic",tr:"Titanik",es:"Titanic",roles:["Captain","1st Class Passenger","3rd Class Passenger","Engineer","Musician","Lookout"],rolesTr:["Kaptan","1. Sınıf Yolcu","3. Sınıf Yolcu","Mühendis","Müzisyen","Gözcü"],rolesEs:["Capitán","Pasajero de 1ª Clase","Pasajero de 3ª Clase","Ingeniero","Músico","Vigía"]},
+    {name:"Moon Landing",tr:"Ay'a İniş",es:"Alunizaje",roles:["Astronaut","Mission Control","Journalist","President","Conspiracy Theorist","Engineer"],rolesTr:["Astronot","Görev Kontrolü","Gazeteci","Cumhurbaşkanı","Komplo Teorisyeni","Mühendis"],rolesEs:["Astronauta","Control de Misión","Periodista","Presidente","Conspiranoico","Ingeniero"]},
+    {name:"French Revolution",tr:"Fransız Devrimi",es:"Revolución Francesa",roles:["King","Revolutionary","Executioner","Philosopher","Aristocrat","Spy"],rolesTr:["Kral","Devrimci","Cellat","Filozof","Aristokrat","Casus"],rolesEs:["Rey","Revolucionario","Verdugo","Filósofo","Aristócrata","Espía"]},
+    {name:"Viking Ship",tr:"Viking Gemisi",es:"Barco Vikingo",roles:["Jarl","Warrior","Shaman","Oarsman","Cook","Slave"],rolesTr:["Jarl","Savaşçı","Şaman","Kürekçi","Aşçı","Köle"],rolesEs:["Jarl","Guerrero","Chamán","Remero","Cocinero","Esclavo"]},
+    {name:"Renaissance Court",tr:"Rönesans Sarayı",es:"Corte del Renacimiento",roles:["Monarch","Painter","Spy","Merchant","Cardinal","Court Jester"],rolesTr:["Hükümdar","Ressam","Casus","Tüccar","Kardinal","Saray Soytarısı"],rolesEs:["Monarca","Pintor","Espía","Comerciante","Cardenal","Bufón de la Corte"]},
+  ]}
+};
+
+// Fake ad content pool
+const ADS=[
+  {emoji:"🎮",h:"Download SpyFall Pro",b:"Remove ads for just $1.99"},
+  {emoji:"🍕",h:"Hungry? Order Now",b:"Fast delivery to your door"},
+  {emoji:"🎧",h:"Spotify Premium",b:"3 months free. No ads. Ever."},
+  {emoji:"📱",h:"New iPhone 16",b:"Trade in and save big"},
+  {emoji:"🏋️",h:"Start Your Fitness Journey",b:"Join millions worldwide"},
+  {emoji:"✈️",h:"Fly Anywhere for Less",b:"Compare 500+ airlines instantly"},
+  {emoji:"💡",h:"Learn a Language Fast",b:"10 minutes a day is all you need"},
+];
+
+// ════════════════════════════════
+// STATE
+// ════════════════════════════════
+let lang = 'en';
+let state = {
+  players:[],
+  settings:{timerMinutes:8,spyCount:1,packs:{classic:true,extreme:false,musicians:false,animals:false,foods:false,fashion:false,cuisines:false,tvshows:false,celebrities:false,sports:false,countries:false,history:false}},
+  game:{category:null,spyIndices:[],roles:[],currentPlayerIndex:0,timerSeconds:0,timerInterval:null,paused:false,round:0,selectedVote:null,pool:[]},
+  gamesPlayed:0,
+  premium:false,
+  history:[],
+  customCats:[],
+  stats:{played:0,agentWins:0,spyWins:0,caughtSpies:0}
+};
+
+// ════════════════════════════════
+// LANGUAGE
+// ════════════════════════════════
+function setLang(l){
+  lang=l;
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`.lang-btn[onclick="setLang('${l}')"]`).classList.add('active');
+  document.querySelectorAll('[data-t]').forEach(el=>{
+    const key=el.getAttribute('data-t');
+    if(T[l][key])el.textContent=T[l][key];
+  });
+  // Update placeholder
+  const inp=document.getElementById('player-input');
+  if(inp)inp.placeholder=l==='tr'?'Ajan adı...':l==='es'?'Nombre del agente...':'Agent name...';
+  renderPackToggles();
+}
+function t(key){return T[lang][key]||T.en[key]||key;}
+
+// ════════════════════════════════
+// NAVIGATION
+// ════════════════════════════════
+function goTo(id){
+  if(id==='s-vote')renderVoteScreen();
+  if(id==='s-spy-guess')renderSpyGuess();
+  if(id==='s-history')renderHistory();
+  if(id==='s-custom')renderCustomCats();
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// ════════════════════════════════
+// PLAYERS
+// ════════════════════════════════
+function addPlayer(){
+  const inp=document.getElementById('player-input');
+  const name=inp.value.trim();
+  if(!name||state.players.length>=12)return;
+  state.players.push(name);inp.value='';inp.focus();renderPlayers();
+}
+function removePlayer(i){state.players.splice(i,1);renderPlayers();}
+function renderPlayers(){
+  document.getElementById('player-count').textContent=state.players.length;
+  document.getElementById('player-list').innerHTML=state.players.map((p,i)=>
+    `<div class="pi" style="animation-delay:${i*.05}s">
+      <span class="pnum">${String(i+1).padStart(2,'0')}</span>
+      <span class="pname">${p}</span>
+      <button class="rbtn" onclick="removePlayer(${i})">✕</button>
+    </div>`).join('');
+  document.getElementById('start-btn').style.display=state.players.length>=3?'block':'none';
+}
+
+// ════════════════════════════════
+// SETTINGS
+// ════════════════════════════════
+function adjTimer(d){
+  const v=state.settings.timerMinutes+d;
+  if(v<1||v>20)return;
+  state.settings.timerMinutes=v;
+  document.getElementById('timer-lbl').textContent=v+' min';
+}
+function adjSpies(d){
+  const max=Math.min(Math.floor(state.players.length/3)||1,3);
+  const v=state.settings.spyCount+d;
+  if(v<1||v>max)return;
+  state.settings.spyCount=v;
+  document.getElementById('spy-lbl').textContent=v;
+}
+function togglePack(pk){
+  const p=state.settings.packs;
+  if(p[pk]&&Object.values(p).filter(Boolean).length===1)return;
+  p[pk]=!p[pk];
+  document.getElementById('tgl-'+pk).classList.toggle('on',p[pk]);
+}
+function renderPackToggles(){
+  const packOrder=['classic','extreme','musicians','animals','foods','fashion','cuisines','tvshows','celebrities','sports','countries','history'];
+  const names={
+    classic:{en:"🏢 Classic Locations",tr:"🏢 Klasik Konumlar",es:"🏢 Locaciones Clásicas"},
+    extreme:{en:"☠️ Extreme",tr:"☠️ Aşırı",es:"☠️ Extremo"},
+    musicians:{en:"🎵 Musicians",tr:"🎵 Müzisyenler",es:"🎵 Músicos"},
+    animals:{en:"🐾 Animals",tr:"🐾 Hayvanlar",es:"🐾 Animales"},
+    foods:{en:"🍽️ Turkish Foods",tr:"🍽️ Türk Yemekleri",es:"🍽️ Cocina Turca"},
+    fashion:{en:"👗 Fashion Brands",tr:"👗 Moda Markaları",es:"👗 Marcas de Moda"},
+    cuisines:{en:"🌍 World Cuisines",tr:"🌍 Dünya Mutfakları",es:"🌍 Cocinas del Mundo"},
+    tvshows:{en:"📺 TV Shows",tr:"📺 Diziler",es:"📺 Series de TV"},
+    celebrities:{en:"⭐ Celebrities",tr:"⭐ Ünlüler",es:"⭐ Celebridades"},
+    sports:{en:"⚽ Sports",tr:"⚽ Spor",es:"⚽ Deportes"},
+    countries:{en:"🌍 Countries",tr:"🌍 Ülkeler",es:"🌍 Países"},
+    history:{en:"🏛️ History",tr:"🏛️ Tarih",es:"🏛️ Historia"},
+  };
+  document.getElementById('pack-toggles').innerHTML=packOrder.map(pk=>
+    `<div class="sr-row" onclick="togglePack('${pk}')">
+      <span style="font-size:15px;font-weight:600">${names[pk][lang]||names[pk].en}</span>
+      <div class="tgl ${state.settings.packs[pk]?'on':''}" id="tgl-${pk}"></div>
+    </div>`).join('');
+  // Add custom cat option if premium
+  if(state.premium){
+    document.getElementById('pack-toggles').innerHTML+=
+      `<div class="sr-row" onclick="goTo('s-custom')" style="border-color:rgba(255,215,0,.3)">
+        <span style="font-size:15px;font-weight:600;color:var(--accent3)">✏️ ${lang==='tr'?'Özel Kategoriler':lang==='es'?'Categorías Personalizadas':'Custom Categories'}</span>
+        <span style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--accent3)">→</span>
+      </div>`;
+  }
+}
+
+// ════════════════════════════════
+// GAME START
+// ════════════════════════════════
+function startGame(){
+  let pool=[];
+  Object.keys(state.settings.packs).forEach(pk=>{
+    if(state.settings.packs[pk]&&PACKS[pk])
+      PACKS[pk].items.forEach(item=>pool.push({...item,_pack:pk}));
+  });
+  // Add custom categories
+  state.customCats.forEach(cc=>pool.push({...cc,_pack:'custom'}));
+  if(!pool.length)return;
+  const cat=pool[Math.floor(Math.random()*pool.length)];
+  const sIdx=shuffle(Array.from({length:state.players.length},(_,i)=>i)).slice(0,state.settings.spyCount);
+  const catRoles=getRoles(cat);
+  const roles=shuffle([...catRoles]);
+  const pRoles=state.players.map((_,i)=>sIdx.includes(i)?null:(roles.pop()||catRoles[Math.floor(Math.random()*catRoles.length)]));
+  state.game={category:cat,spyIndices:sIdx,roles:pRoles,currentPlayerIndex:0,
+    timerSeconds:state.settings.timerMinutes*60,timerInterval:null,paused:false,
+    round:state.game.round+1,selectedVote:null,pool};
+  state.gamesPlayed++;state.stats.played++;
+  showPass(0);
+}
+
+function showPass(idx){
+  state.game.currentPlayerIndex=idx;
+  document.getElementById('pass-name').textContent=state.players[idx].toUpperCase();
+  document.getElementById('pass-prog').style.width=(idx/state.players.length*100)+'%';
+  goTo('s-pass');
+}
+
+function showCard(){
+  const idx=state.game.currentPlayerIndex;
+  const isSpy=state.game.spyIndices.includes(idx);
+  const cat=state.game.category;
+  const pk=cat._pack==='custom'?{label:{en:'CATEGORY',tr:'KATEGORİ',es:'CATEGORÍA'}}:PACKS[cat._pack];
+  const card=document.getElementById('role-card');
+  card.className='spy-card cc'+(isSpy?' sr':'');
+  document.getElementById('card-pname').textContent=state.players[idx].toUpperCase();
+  if(isSpy){
+    document.getElementById('card-normal').classList.add('hidden');
+    document.getElementById('card-spy').classList.remove('hidden');
+    // update spy label language
+    document.getElementById('card-spy').querySelector('[data-t="spy_label"]').textContent=t('spy_label');
+    document.getElementById('card-spy').querySelector('[data-t="guess_answer"]').textContent=t('guess_answer');
+  }else{
+    document.getElementById('card-normal').classList.remove('hidden');
+    document.getElementById('card-spy').classList.add('hidden');
+    document.getElementById('card-cat-lbl').textContent=pk.label[lang]||pk.label.en;
+    document.getElementById('card-loc').textContent=getName(cat).toUpperCase();
+    document.getElementById('card-role').textContent=(state.game.roles[idx]||'').toUpperCase();
+  }
+  document.getElementById('card-next').textContent=
+    idx===state.players.length-1?t('all_ready'):t('done_pass');
+  goTo('s-card');
+}
+
+function nextPlayer(){
+  const idx=state.game.currentPlayerIndex;
+  if(idx<state.players.length-1){showPass(idx+1);}
+  else{startTimer();renderGame();goTo('s-game');}
+}
+
+// ════════════════════════════════
+// TIMER
+// ════════════════════════════════
+function startTimer(){
+  clearInterval(state.game.timerInterval);
+  state.game.paused=false;
+  state.game.timerInterval=setInterval(()=>{
+    if(state.game.paused)return;
+    state.game.timerSeconds--;
+    updateTimer();
+    if(state.game.timerSeconds<=0){clearInterval(state.game.timerInterval);goTo('s-spy-guess');}
+  },1000);
+}
+function updateTimer(){
+  const s=Math.max(0,state.game.timerSeconds);
+  const el=document.getElementById('timer');
+  if(!el)return;
+  el.textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  el.className='timer'+(s<=30?' dngr':s<=120?' warn':'');
+}
+function pauseResume(){
+  state.game.paused=!state.game.paused;
+  document.getElementById('pause-btn').textContent=state.game.paused?t('resume'):t('pause');
+}
+
+// ════════════════════════════════
+// GAME SCREEN
+// ════════════════════════════════
+function renderGame(){
+  document.getElementById('g-agents').textContent=state.players.length;
+  document.getElementById('g-round').textContent=state.game.round;
+  document.getElementById('g-spies').textContent=state.settings.spyCount;
+  document.getElementById('g-chips').innerHTML=state.players.map(p=>`<div class="pchip">${p}</div>`).join('');
+  const pk=state.game.category._pack==='custom'?{plural:{en:'CATEGORIES',tr:'KATEGORİLER',es:'CATEGORÍAS'}}:PACKS[state.game.category._pack];
+  document.getElementById('g-hint-lbl').textContent=`// ${t('possible_locs').replace('ANSWERS',(pk.plural[lang]||pk.plural.en))}`;
+  document.getElementById('g-hint-list').innerHTML=state.game.pool.map(l=>
+    `<div class="loc-item" style="cursor:default">${getName(l)}</div>`).join('');
+}
+
+// ════════════════════════════════
+// END GAME MODAL
+// ════════════════════════════════
+function openEndModal(){
+  state.game.paused=true;
+  document.getElementById('modal-end').classList.add('open');
+}
+function cancelEnd(){
+  document.getElementById('modal-end').classList.remove('open');
+  state.game.paused=false;
+}
+function doEndGame(){
+  document.getElementById('modal-end').classList.remove('open');
+  clearInterval(state.game.timerInterval);
+  showResult('game-ended',null);
+}
+
+// ════════════════════════════════
+// VOTING
+// ════════════════════════════════
+function renderVoteScreen(){
+  state.game.selectedVote=null;
+  document.getElementById('vote-confirm').style.display='none';
+  document.getElementById('vote-list').innerHTML=state.players.map((p,i)=>
+    `<div class="pi" style="cursor:pointer" onclick="selVote(${i})" id="vr-${i}">
+      <span class="pnum">${String(i+1).padStart(2,'0')}</span>
+      <span class="pname">${p}</span>
+      <span id="vc-${i}" style="color:var(--accent2);display:none">★</span>
+    </div>`).join('');
+}
+function selVote(i){
+  state.game.selectedVote=i;
+  state.players.forEach((_,j)=>{
+    const r=document.getElementById('vr-'+j);if(r){r.style.borderColor='';r.style.background='';}
+    const c=document.getElementById('vc-'+j);if(c)c.style.display='none';
+  });
+  const row=document.getElementById('vr-'+i);if(row){row.style.borderColor='var(--accent2)';row.style.background='rgba(255,60,90,.06)';}
+  const chk=document.getElementById('vc-'+i);if(chk)chk.style.display='inline';
+  document.getElementById('vote-confirm').style.display='block';
+}
+function confirmVote(){
+  const i=state.game.selectedVote;
+  clearInterval(state.game.timerInterval);
+  showResult(state.game.spyIndices.includes(i)?'players-win':'spy-wins-vote',i);
+}
+
+// ════════════════════════════════
+// SPY GUESS
+// ════════════════════════════════
+function renderSpyGuess(){
+  const pk=state.game.category?._pack==='custom'?{plural:{en:'ANSWERS',tr:'CEVAPLAR',es:'RESPUESTAS'}}:PACKS[state.game.category?._pack||'classic'];
+  const lbl=document.getElementById('spy-guess-lbl');
+  if(lbl)lbl.textContent=(lang==='tr'?'OLASI ':(lang==='es'?'POSIBLES ':'POSSIBLE '))+(pk.plural[lang]||pk.plural.en);
+  document.getElementById('spy-guess-list').innerHTML=state.game.pool.map(l=>
+    `<div class="loc-item" onclick="spyGuess('${l.name.replace(/'/g,"\\'")}'">${getName(l)}</div>`).join('');
+}
+function spyGuess(name){
+  clearInterval(state.game.timerInterval);
+  showResult(name===state.game.category.name?'spy-wins-guess':'players-win-spy-wrong',null);
+}
+
+// ════════════════════════════════
+// RESULTS
+// ════════════════════════════════
+function showResult(type,accusedIdx){
+  const icon=document.getElementById('res-icon');
+  const title=document.getElementById('res-title');
+  const sub=document.getElementById('res-sub');
+  const spyNames=state.game.spyIndices.map(i=>state.players[i]).join(', ');
+  const catName=getName(state.game.category)||'?';
+  const pk=state.game.category?._pack==='custom'?{label:{en:'CATEGORY',tr:'KATEGORİ',es:'CATEGORÍA'}}:PACKS[state.game.category?._pack||'classic'];
+  const catLabel=pk.label[lang]||pk.label.en;
+  let winner='';
+  switch(type){
+    case'players-win':
+      icon.textContent='🎯';title.textContent=t('res_agents_win');title.style.color='var(--accent)';
+      sub.textContent=`${state.players[accusedIdx].toUpperCase()} ${t('was_spy')}!\n\n${catLabel}: ${catName}\n${t('spy_was')}: ${spyNames}`;
+      spawnConfetti('green');winner='agents';state.stats.agentWins++;state.stats.caughtSpies++;break;
+    case'spy-wins-vote':
+      icon.textContent='🕵️';title.textContent=t('res_spy_wins');title.style.color='var(--spy)';
+      sub.textContent=`${t('wrong_acc')}!\n${state.players[accusedIdx]} ${t('innocent')}.\n\n${t('spy_was')}: ${spyNames}\n${catLabel}: ${catName}`;
+      spawnConfetti('red');winner='spy';state.stats.spyWins++;break;
+    case'spy-wins-guess':
+      icon.textContent='🕵️';title.textContent=t('res_spy_wins');title.style.color='var(--spy)';
+      sub.textContent=`${t('correct_guess')}!\n\n${t('spy_was')}: ${spyNames}\n${catName}`;
+      spawnConfetti('red');winner='spy';state.stats.spyWins++;break;
+    case'players-win-spy-wrong':
+      icon.textContent='🎯';title.textContent=t('res_agents_win');title.style.color='var(--accent)';
+      sub.textContent=`${t('spy_wrong')}!\n\n${t('spy_was')}: ${spyNames}\n${catLabel}: ${catName}`;
+      spawnConfetti('green');winner='agents';state.stats.agentWins++;break;
+    case'game-ended':
+      icon.textContent='🏳️';title.textContent=t('res_game_ended');title.style.color='var(--accent3)';
+      sub.textContent=`${t('game_early')}.\n\n${t('spy_was')}: ${spyNames}\n${catLabel}: ${catName}`;
+      winner='ended';break;
+  }
+  // Save to history
+  state.history.unshift({round:state.game.round,category:catName,pack:catLabel,spies:spyNames,winner,ts:Date.now()});
+  if(state.history.length>50)state.history.pop();
+  goTo('s-result');
+  // Show ad after every game (unless premium)
+  if(!state.premium){
+    setTimeout(()=>showAd(),2800);
+  }
+}
+
+// ════════════════════════════════
+// AD SYSTEM
+// ════════════════════════════════
+let adTimer=null;
+function showAd(){
+  const ad=ADS[Math.floor(Math.random()*ADS.length)];
+  document.getElementById('ad-img').textContent=ad.emoji;
+  document.getElementById('ad-headline').textContent=ad.h;
+  document.getElementById('ad-body').textContent=ad.b;
+  document.getElementById('ad-countdown').textContent='5';
+  document.getElementById('ad-skip').style.display='none';
+  document.getElementById('ad-overlay').classList.add('open');
+  let sec=5;
+  adTimer=setInterval(()=>{
+    sec--;
+    const el=document.getElementById('ad-countdown');
+    if(el)el.textContent=sec;
+    if(sec<=0){
+      clearInterval(adTimer);
+      const skip=document.getElementById('ad-skip');
+      if(skip)skip.style.display='block';
+    }
+  },1000);
+}
+function closeAd(){
+  clearInterval(adTimer);
+  document.getElementById('ad-overlay').classList.remove('open');
+}
+
+// ════════════════════════════════
+// PREMIUM
+// ════════════════════════════════
+function handlePurchase(){
+  // In prod: StoreKit / RevenueCat
+  state.premium=true;
+  document.getElementById('btn-history').style.display='block';
+  renderPackToggles();
+  alert(lang==='tr'?'Premium aktif! Reklamlar kaldırıldı.':lang==='es'?'¡Premium activado! Anuncios eliminados.':'Premium activated! Ads removed.');
+  goTo('s-home');
+}
+
+// ════════════════════════════════
+// HISTORY (premium)
+// ════════════════════════════════
+function renderHistory(){
+  const s=state.stats;
+  document.getElementById('stat-grid').innerHTML=`
+    <div class="stat-box"><div class="stat-num">${s.played}</div><div class="stat-lbl">${lang==='tr'?'OYNANAN':lang==='es'?'JUGADOS':'PLAYED'}</div></div>
+    <div class="stat-box"><div class="stat-num">${s.agentWins}</div><div class="stat-lbl">${lang==='tr'?'AJAN GALİBİ':lang==='es'?'AG. GANARON':'AGENT WINS'}</div></div>
+    <div class="stat-box"><div class="stat-num">${s.spyWins}</div><div class="stat-lbl">${lang==='tr'?'CASUS GALİBİ':lang==='es'?'ESP. GANÓ':'SPY WINS'}</div></div>
+    <div class="stat-box"><div class="stat-num">${s.caughtSpies}</div><div class="stat-lbl">${lang==='tr'?'YAKALANAN':lang==='es'?'ATRAPADOS':'CAUGHT'}</div></div>`;
+  if(!state.history.length){
+    document.getElementById('history-list').innerHTML=`<div class="info" style="padding:20px">${lang==='tr'?'Henüz oyun yok':lang==='es'?'Sin partidas aún':'No games yet'}</div>`;
+    return;
+  }
+  document.getElementById('history-list').innerHTML=state.history.map((h,i)=>{
+    const d=new Date(h.ts);
+    const wi=h.winner==='agents'?'🎯':h.winner==='spy'?'🕵️':'🏳️';
+    return `<div class="hist-item">
+      <div class="hist-round">${lang==='tr'?'TUR':lang==='es'?'RONDA':'ROUND'} ${h.round} &nbsp;·&nbsp; ${d.toLocaleDateString()} &nbsp;${wi}</div>
+      <div class="hist-detail">${h.category} <span style="color:var(--muted);font-size:12px">(${h.pack})</span></div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);margin-top:4px">${lang==='tr'?'Casus':lang==='es'?'Espía':'Spy'}: ${h.spies}</div>
+    </div>`;}).join('');
+}
+
+// ════════════════════════════════
+// CUSTOM CATEGORIES (premium)
+// ════════════════════════════════
+function saveCustomCat(){
+  const name=document.getElementById('custom-cat-name').value.trim();
+  const rolesRaw=document.getElementById('custom-roles').value.trim();
+  if(!name||!rolesRaw)return;
+  const roles=rolesRaw.split(',').map(r=>r.trim()).filter(Boolean);
+  if(roles.length<3){alert(lang==='tr'?'En az 3 rol girin':lang==='es'?'Mínimo 3 roles':'Enter at least 3 roles');return;}
+  state.customCats.push({name,roles,_pack:'custom'});
+  document.getElementById('custom-cat-name').value='';
+  document.getElementById('custom-roles').value='';
+  renderCustomCats();
+}
+function deleteCustomCat(i){state.customCats.splice(i,1);renderCustomCats();}
+function renderCustomCats(){
+  if(!state.customCats.length){
+    document.getElementById('custom-cat-list').innerHTML=`<div class="info">${lang==='tr'?'Henüz özel kategori yok':lang==='es'?'Sin categorías personalizadas':'No custom categories yet'}</div>`;
+    return;
+  }
+  document.getElementById('custom-cat-list').innerHTML=state.customCats.map((c,i)=>
+    `<div class="pi">
+      <span class="pname">${c.name}</span>
+      <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);flex:1;padding:0 8px">${c.roles.length} roles</span>
+      <button class="rbtn" onclick="deleteCustomCat(${i})">✕</button>
+    </div>`).join('');
+}
+
+// ════════════════════════════════
+// RULES
+// ════════════════════════════════
+function renderRules(){
+  const rules={
+    en:`<p style="margin-bottom:14px"><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">01 // SETUP</span><br>Everyone gets a secret category. One player is the <span style="color:var(--spy)">SPY</span> — they don't know it.</p>
+<p style="margin-bottom:14px"><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">02 // PLAY</span><br>Ask each other questions. Be clever — don't reveal too much!</p>
+<p style="margin-bottom:14px"><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">03 // WIN</span><br><span style="color:var(--accent)">Players win</span> by voting the spy out.<br><span style="color:var(--spy)">Spy wins</span> by guessing correctly or avoiding detection.</p>
+<p><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">04 // END GAME</span><br>Use the END GAME button anytime to reveal the spy immediately.</p>`,
+    tr:`<p style="margin-bottom:14px"><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">01 // KURULUM</span><br>Herkes gizli bir kategori alır. Bir oyuncu <span style="color:var(--spy)">CASUS</span>'tur — kategoriyi bilmez.</p>
+<p style="margin-bottom:14px"><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">02 // OYUN</span><br>Birbirinize sorular sorun. Zekice olun — çok fazla ipucu vermeyin!</p>
+<p style="margin-bottom:14px"><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">03 // KAZANMA</span><br><span style="color:var(--accent)">Oyuncular</span> casusu oylayarak kazanır.<br><span style="color:var(--spy)">Casus</span> doğru tahmin ederek veya yakalanmadan kazanır.</p>
+<p><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">04 // OYUNU BİTİR</span><br>Casusun anında açıklanması için istediğiniz zaman OYUNU BİTİR düğmesini kullanın.</p>`,
+    es:`<p style="margin-bottom:14px"><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">01 // PREPARACIÓN</span><br>Todos reciben una categoría secreta. Un jugador es el <span style="color:var(--spy)">ESPÍA</span> — no la sabe.</p>
+<p style="margin-bottom:14px"><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">02 // JUEGO</span><br>Háganse preguntas. ¡Sed listos — no reveleis demasiado!</p>
+<p style="margin-bottom:14px"><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">03 // GANAR</span><br><span style="color:var(--accent)">Los jugadores ganan</span> votando al espía.<br><span style="color:var(--spy)">El espía gana</span> adivinando correctamente o evitando ser detectado.</p>
+<p><span style="color:var(--accent);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:3px">04 // TERMINAR</span><br>Usa el botón TERMINAR para revelar al espía inmediatamente.</p>`
+  };
+  const el=document.getElementById('rules-body');
+  if(el)el.innerHTML=rules[lang]||rules.en;
+}
+
+// ════════════════════════════════
+// CONFETTI
+// ════════════════════════════════
+function spawnConfetti(color){
+  const c=document.getElementById('confetti');c.innerHTML='';
+  const cols=color==='green'?['#00ff9d','#00cc7a','#fff','#ffd700']:['#ff3c5a','#ff6b6b','#fff','#ffd700'];
+  for(let i=0;i<60;i++){
+    const p=document.createElement('div');p.className='confetti-piece';
+    p.style.cssText=`left:${Math.random()*100}%;background:${cols[Math.floor(Math.random()*cols.length)]};animation-duration:${1.5+Math.random()*2}s;animation-delay:${Math.random()*.5}s;width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;border-radius:${Math.random()>.5?'50%':'0'}`;
+    c.appendChild(p);
+  }
+  setTimeout(()=>c.innerHTML='',4000);
+}
+
+// ════════════════════════════════
+// UTILS
+// ════════════════════════════════
+function shuffle(arr){
+  const a=[...arr];
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+
+// Prevent card leak on app switch
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&document.getElementById('s-card').classList.contains('active'))goTo('s-pass');
+});
+
+// Init
+renderPackToggles();
+renderRules();
+// Re-render rules when screen is visited
+document.getElementById('s-rules').addEventListener('transitionend',renderRules);
+// Override goTo to re-render rules on visit
+const _origGoTo=goTo;
+window.goTo=function(id){
+  _origGoTo(id);
+  if(id==='s-rules')renderRules();
+};
+</script>
+</body>
+</html>
